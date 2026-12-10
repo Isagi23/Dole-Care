@@ -1,36 +1,117 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-@theme {
-  --color-dole-blue: #0052a5;
-  --color-dole-blue-dark: #003875;
-  --color-dole-blue-light: #eff6ff;
-  --color-dole-red: #d9261c;
-  --color-dole-gold: #f59e0b;
-  --color-dole-gold-dark: #d97706;
+@theme inline {
+  /* DOLE Official Logo Palette (from public/logo dole.png) */
+  --color-dole-blue: #0038a8;
+  --color-dole-blue-dark: #00297a;
+  --color-dole-blue-light: #eef3fc;
+  --color-dole-red: #ce1126;
+  --color-dole-red-light: #fdf1f2;
+  --color-dole-gold: #fcd116;
+  --color-dole-gold-dark: #b47e00;
+  --color-dole-gold-light: #fef9e2;
 
-  /* Refined, lighter typography scale so the interface stays crisp and readable without heavy bold text */
+  /* shadcn/ui Semantic Surface & Brand Tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Refined operational typography scale */
   --font-weight-normal: 400;
-  --font-weight-medium: 400;
-  --font-weight-semibold: 500;
-  --font-weight-bold: 500;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600;
   --font-weight-extrabold: 600;
-  --font-weight-black: 600;
+  --font-weight-black: 700;
 }
 
 @layer base {
   :root {
-    --dole-blue: #0052a5;
-    --dole-blue-dark: #003875;
-    --dole-red: #d9261c;
-    --dole-gold: #f59e0b;
+    --dole-blue: #0038a8;
+    --dole-blue-dark: #00297a;
+    --dole-red: #ce1126;
+    --dole-gold: #fcd116;
+    --dole-gold-ink: #b47e00;
+
+    /* Warm-neutral workspace shell inspired by modern task workspaces */
+    --background: #f8f9fb;
+    --foreground: #0f172a;
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --popover: #ffffff;
+    --popover-foreground: #0f172a;
+    --primary: #0038a8;
+    --primary-foreground: #ffffff;
+    --secondary: #f1f3f7;
+    --secondary-foreground: #1e293b;
+    --muted: #f3f4f6;
+    --muted-foreground: #64748b;
+    --accent: #eef3fc;
+    --accent-foreground: #0038a8;
+    --destructive: #ce1126;
+    --destructive-foreground: #ffffff;
+    --border: #e6e8ec;
+    --input: #d8dce4;
+    --ring: #0038a8;
+
+    /* Crisp white sidebar & topbar shell */
+    --sidebar: #ffffff;
+    --sidebar-foreground: #334155;
+    --sidebar-border: #e6e8ec;
+    --sidebar-accent: #eef3fc;
+    --sidebar-accent-foreground: #0038a8;
+
+    /* Chart palette anchored to DOLE Logo */
+    --chart-1: #0038a8;
+    --chart-2: #ce1126;
+    --chart-3: #d99b00;
+    --chart-4: #4b73c9;
+    --chart-5: #94a3b8;
+  }
+
+  * {
+    border-color: var(--border);
   }
 
   body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-weight: 400;
+    caret-color: var(--primary);
     -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: rgba(0, 56, 168, 0.16);
+    color: #00297a;
   }
 
   input,
@@ -60,12 +141,12 @@
   }
 }
 
-/* Sharp, Professional Government Portal Surface Cards */
+/* Sharp, Clean shadcn-aligned Card Surfaces for Legacy Blade Pages */
 .gov-card {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.75rem; /* 12px */
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
 }
 
 .gov-card-hover {
@@ -74,7 +155,7 @@
 
 .gov-card-hover:hover {
   border-color: #cbd5e1;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.07), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
 }
 
 /* Clean Input Styling */
@@ -85,28 +166,28 @@ input[type="date"],
 input[type="number"],
 select,
 textarea {
-  border-color: #cbd5e1;
+  border-color: var(--input);
   background-color: #ffffff;
-  color: #0f172a;
+  color: var(--foreground);
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: #1e40af !important;
-  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.15) !important;
+  border-color: var(--ring) !important;
+  box-shadow: 0 0 0 3px rgba(0, 56, 168, 0.14) !important;
   outline: none !important;
 }
 
-/* Scrollbar refinement */
+/* Scrollbar refinement tinted to workspace neutral */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  background: #d5d8df;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
@@ -115,15 +196,15 @@ input:focus, select:focus, textarea:focus {
 /* Sidebar and Main Layout Synchronized Responsive Transitions */
 @media (min-width: 1024px) {
   aside.sidebar-expanded {
-    width: 16rem !important; /* 256px */
+    width: 15.75rem !important; /* 252px */
   }
   aside.sidebar-collapsed {
-    width: 5rem !important; /* 80px */
+    width: 4.75rem !important; /* 76px */
   }
   .layout-main.content-expanded {
-    padding-left: 16rem !important; /* 256px */
+    padding-left: 15.75rem !important; /* 252px */
   }
   .layout-main.content-collapsed {
-    padding-left: 5rem !important; /* 80px */
+    padding-left: 4.75rem !important; /* 76px */
   }
 }

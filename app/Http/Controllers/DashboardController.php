@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Beneficiary;
 use App\Models\BeneficiaryProgram;
 use App\Models\DuplicateFlag;
 use App\Models\Program;
 use App\Models\Project;
+use Carbon\Carbon;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -228,8 +230,87 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
+        // Last 30 days daily registrations & duplicates (Asia/Manila) for the Activity Chart
+        $today = Carbon::today();
+        $thirtyDaysAgo = $today->copy()->subDays(29);
+        $priorWindowStart = $today->copy()->subDays(59);
+        $priorWindowEnd = $today->copy()->subDays(30)->endOfDay();
+
+        $dailyBuckets = [];
+        for ($i = 0; $i < 30; $i++) {
+            $day = $thirtyDaysAgo->copy()->addDays($i);
+            $key = $day->format('Y-m-d');
+            $dailyBuckets[$key] = [
+                'dateKey' => $key,
+                'label' => $day->format('M j'),
+                'fullDate' => $day->format('M d, Y'),
+                'registrations' => 0,
+                'duplicates' => 0,
+            ];
+        }
+
+        Beneficiary::where('created_at', '>=', $thirtyDaysAgo->copy()->startOfDay())
+            ->select('created_at')
+            ->get()
+            ->each(function (Beneficiary $b) use (&$dailyBuckets): void {
+                $key = $b->created_at?->format('Y-m-d');
+                if ($key && isset($dailyBuckets[$key])) {
+                    $dailyBuckets[$key]['registrations']++;
+                }
+            });
+
+        DuplicateFlag::activeRecords()
+            ->where('created_at', '>=', $thirtyDaysAgo->copy()->startOfDay())
+            ->select('created_at')
+            ->get()
+            ->each(function (DuplicateFlag $flag) use (&$dailyBuckets): void {
+                $key = $flag->created_at?->format('Y-m-d');
+                if ($key && isset($dailyBuckets[$key])) {
+                    $dailyBuckets[$key]['duplicates']++;
+                }
+            });
+
+        $dailyActivity = array_values($dailyBuckets);
+
+        // 30-day delta helper for KPI trend indicators
+        $calcDelta = static function (int $current, int $previous): ?int {
+            if ($previous === 0) {
+                return $current > 0 ? 100 : null;
+            }
+
+            return (int) round((($current - $previous) / $previous) * 100);
+        };
+
+        $recentBenCount = Beneficiary::where('created_at', '>=', $thirtyDaysAgo->copy()->startOfDay())->count();
+        $priorBenCount = Beneficiary::whereBetween('created_at', [$priorWindowStart->copy()->startOfDay(), $priorWindowEnd])->count();
+
+        $recentDupCount = DuplicateFlag::activeRecords()->where('status', 'pending')->where('created_at', '>=', $thirtyDaysAgo->copy()->startOfDay())->count();
+        $priorDupCount = DuplicateFlag::activeRecords()->where('status', 'pending')->whereBetween('created_at', [$priorWindowStart->copy()->startOfDay(), $priorWindowEnd])->count();
+
+        $recentProjCount = Project::query()
+            ->when($isTupadOnly && $tupadProgramId, fn ($q) => $q->where('program_id', $tupadProgramId))
+            ->where('created_at', '>=', $thirtyDaysAgo->copy()->startOfDay())
+            ->count();
+        $priorProjCount = Project::query()
+            ->when($isTupadOnly && $tupadProgramId, fn ($q) => $q->where('program_id', $tupadProgramId))
+            ->whereBetween('created_at', [$priorWindowStart->copy()->startOfDay(), $priorWindowEnd])
+            ->count();
+
+        $kpiDeltas = [
+            'beneficiaries' => $calcDelta($recentBenCount, $priorBenCount),
+            'pendingDuplicates' => $calcDelta($recentDupCount, $priorDupCount),
+            'implementations' => $calcDelta($recentProjCount, $priorProjCount),
+            'cleanShare' => $totalBeneficiaries > 0 ? (int) round(($cleanRecords / $totalBeneficiaries) * 100) : 100,
+        ];
+
+        $recentAuditLogs = AuditLog::with('user')
+            ->latest('created_at')
+            ->take(5)
+            ->get();
+
         return view('dashboard', compact(
             'totalBeneficiaries',
+            'cleanRecords',
             'totalImplementations',
             'recentImplementations',
             'totalAssignedBeneficiaries',
@@ -244,13 +325,16 @@ class DashboardController extends Controller
             'trendMonths',
             'trendRegistrations',
             'trendDuplicates',
+            'dailyActivity',
+            'kpiDeltas',
             'geographicStats',
             'municipalLabels',
             'municipalBeneficiaryCounts',
             'municipalDuplicateCounts',
             'municipalDuplicateDistribution',
             'recentBeneficiaries',
-            'recentDuplicates'
+            'recentDuplicates',
+            'recentAuditLogs'
         ));
     }
 

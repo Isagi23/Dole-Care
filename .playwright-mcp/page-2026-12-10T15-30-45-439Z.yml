@@ -1,0 +1,357 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e2]:
+    - complementary [ref=f3e3]:
+      - link "DOLE Official Logo DOLE-CARE Bukidnon · TUPAD" [ref=f3e5] [cursor=pointer]:
+        - /url: http://127.0.0.1:8000
+        - img "DOLE Official Logo" [ref=f3e6]
+        - generic [ref=f3e7]:
+          - generic [ref=f3e8]: DOLE-CARE
+          - generic [ref=f3e9]: Bukidnon · TUPAD
+      - navigation "Primary navigation" [ref=f3e10]:
+        - list [ref=f3e12]:
+          - listitem [ref=f3e13]:
+            - link "Overview" [ref=f3e14] [cursor=pointer]:
+              - /url: http://127.0.0.1:8000
+        - generic [ref=f3e18]:
+          - paragraph [ref=f3e19]: Operations
+          - list [ref=f3e20]:
+            - listitem [ref=f3e21]:
+              - link "Projects" [ref=f3e22] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/projects
+            - listitem [ref=f3e26]:
+              - link "Beneficiaries" [ref=f3e27] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/beneficiaries
+            - listitem [ref=f3e31]:
+              - link "Participation History" [ref=f3e32] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/participation-history
+            - listitem [ref=f3e36]:
+              - link "Import Excel / CSV" [ref=f3e37] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/import
+        - generic [ref=f3e41]:
+          - paragraph [ref=f3e42]: Verification
+          - list [ref=f3e43]:
+            - listitem [ref=f3e44]:
+              - link "Duplicate Flags 2" [ref=f3e45] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/duplicates
+                - generic [ref=f3e48]: Duplicate Flags
+                - generic "Pending duplicate flags awaiting review" [ref=f3e49]: "2"
+            - listitem [ref=f3e50]:
+              - link "Audit Trail" [ref=f3e51] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/audit-logs
+        - generic [ref=f3e55]:
+          - paragraph [ref=f3e56]: System & Reports
+          - list [ref=f3e57]:
+            - listitem [ref=f3e58]:
+              - link "Reports" [ref=f3e59] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/reports
+            - listitem [ref=f3e63]:
+              - link "Archives / Trash 1" [ref=f3e64] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/beneficiaries/archived
+                - generic [ref=f3e67]: Archives / Trash
+                - generic [ref=f3e68]: "1"
+            - listitem [ref=f3e69]:
+              - link "User Accounts" [ref=f3e70] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/users
+            - listitem [ref=f3e74]:
+              - link "Settings" [ref=f3e75] [cursor=pointer]:
+                - /url: http://127.0.0.1:8000/settings
+      - generic [ref=f3e81]:
+        - link "S System Administrator Admin" [ref=f3e82] [cursor=pointer]:
+          - /url: http://127.0.0.1:8000/change-password
+          - generic [ref=f3e83]: S
+          - generic [ref=f3e84]:
+            - paragraph [ref=f3e85]: System Administrator
+            - paragraph [ref=f3e86]: Admin
+        - button "Account options" [ref=f3e87] [cursor=pointer]
+    - generic [ref=f3e90]:
+      - banner [ref=f3e91]:
+        - generic [ref=f3e92]:
+          - button "Toggle sidebar" [ref=f3e93] [cursor=pointer]
+          - navigation "Breadcrumb" [ref=f3e96]:
+            - link "DOLE-CARE" [ref=f3e97] [cursor=pointer]:
+              - /url: http://127.0.0.1:8000
+            - generic [ref=f3e98]: /
+            - generic [ref=f3e99]: Bukidnon
+            - generic [ref=f3e100]: /
+            - heading "Overview" [level=2] [ref=f3e101]
+        - generic [ref=f3e102]:
+          - generic [ref=f3e103]:
+            - textbox "Search beneficiaries" [ref=f3e104]:
+              - /placeholder: Search beneficiaries, IDs...
+            - generic: Ctrl K
+          - link "Duplicate review notifications" [ref=f3e105] [cursor=pointer]:
+            - /url: http://127.0.0.1:8000/duplicates?status=pending
+            - generic [ref=f3e108]: "2"
+          - button "Open user menu" [ref=f3e110] [cursor=pointer]:
+            - generic [ref=f3e111]: S
+            - generic [ref=f3e112]:
+              - paragraph [ref=f3e113]: System Administrator
+              - paragraph [ref=f3e114]: Admin
+      - main [ref=f3e117]:
+        - generic [ref=f3e119]:
+          - generic [ref=f3e120]:
+            - generic [ref=f3e121]:
+              - paragraph [ref=f3e122]: Good evening, System Administrator
+              - heading "Here's your TUPAD operations overview" [level=1] [ref=f3e123]
+              - paragraph [ref=f3e124]: Track beneficiary enrollments, active project implementations, and duplicate verification across Bukidnon.
+            - generic [ref=f3e125]:
+              - generic [ref=f3e126]: Dec 10, 2026 · 11:30:45 PM PHT
+              - generic [ref=f3e130]:
+                - link "Register" [ref=f3e131] [cursor=pointer]:
+                  - /url: http://127.0.0.1:8000/beneficiaries/create
+                - link "Import Excel" [ref=f3e132] [cursor=pointer]:
+                  - /url: http://127.0.0.1:8000/import
+          - region "Key operational metrics" [ref=f3e133]:
+            - link "Total Beneficiaries Registered 752 100% vs prior 30d" [ref=f3e134] [cursor=pointer]:
+              - /url: http://127.0.0.1:8000/beneficiaries
+              - generic [ref=f3e135]:
+                - generic [ref=f3e136]: Total Beneficiaries Registered
+                - generic [ref=f3e145]:
+                  - paragraph [ref=f3e146]: "752"
+                  - generic [ref=f3e147]:
+                    - generic [ref=f3e148]: 100%
+                    - generic [ref=f3e152]: vs prior 30d
+            - link "Verified Clean 643 86% of masterlist" [ref=f3e172] [cursor=pointer]:
+              - /url: http://127.0.0.1:8000/beneficiaries
+              - generic [ref=f3e173]:
+                - generic [ref=f3e174]: Verified Clean
+                - generic [ref=f3e181]:
+                  - paragraph [ref=f3e182]: "643"
+                  - generic [ref=f3e183]: 86% of masterlist
+            - link "Pending Flags 2 100% vs prior 30d" [ref=f3e204] [cursor=pointer]:
+              - /url: http://127.0.0.1:8000/duplicates?status=pending
+              - generic [ref=f3e205]:
+                - generic [ref=f3e206]: Pending Flags
+                - generic [ref=f3e212]:
+                  - paragraph [ref=f3e213]: "2"
+                  - generic [ref=f3e214]:
+                    - generic [ref=f3e215]: 100%
+                    - generic [ref=f3e219]: vs prior 30d
+            - link "TUPAD Implementations 3 100% vs prior 30d" [ref=f3e239] [cursor=pointer]:
+              - /url: http://127.0.0.1:8000/projects
+              - generic [ref=f3e240]:
+                - generic [ref=f3e241]: TUPAD Implementations
+                - generic [ref=f3e247]:
+                  - paragraph [ref=f3e248]: "3"
+                  - generic [ref=f3e249]:
+                    - generic [ref=f3e250]: 100%
+                    - generic [ref=f3e254]: vs prior 30d
+          - region "Beneficiary activity and status distribution" [ref=f3e274]:
+            - generic [ref=f3e275]:
+              - generic [ref=f3e276]:
+                - generic [ref=f3e281]:
+                  - generic [ref=f3e282]: Beneficiary Activity
+                  - generic [ref=f3e283]: New registrations and flagged duplicate entries over time.
+                - generic [ref=f3e284]:
+                  - generic [ref=f3e285]:
+                    - generic [ref=f3e286]: Registrations
+                    - generic [ref=f3e288]: Flagged Duplicates
+                  - combobox "Select activity timeframe" [ref=f3e290] [cursor=pointer]:
+                    - option "Last 30 days" [selected]
+                    - option "CY 2026 Monthly"
+              - application [ref=f3e295]:
+                - generic [ref=f3e303]:
+                  - generic [ref=f3e304]:
+                    - generic [ref=f3e305]: Nov 13
+                    - generic [ref=f3e307]: Nov 16
+                    - generic [ref=f3e309]: Nov 19
+                    - generic [ref=f3e311]: Nov 22
+                    - generic [ref=f3e313]: Nov 25
+                    - generic [ref=f3e315]: Nov 28
+                    - generic [ref=f3e317]: Dec 1
+                    - generic [ref=f3e319]: Dec 4
+                    - generic [ref=f3e321]: Dec 7
+                    - generic [ref=f3e323]: Dec 10
+                  - generic [ref=f3e325]:
+                    - generic [ref=f3e326]: "0"
+                    - generic [ref=f3e328]: "200"
+                    - generic [ref=f3e330]: "400"
+                    - generic [ref=f3e332]: "600"
+                    - generic [ref=f3e334]: "800"
+            - generic [ref=f3e336]:
+              - generic [ref=f3e343]:
+                - generic [ref=f3e344]: Records by Status
+                - generic [ref=f3e345]: Verification status across active masterlist records.
+              - generic [ref=f3e346]:
+                - generic [ref=f3e347]:
+                  - application [ref=f3e351]
+                  - generic:
+                    - generic: "752"
+                    - generic: Records
+                - generic [ref=f3e352]:
+                  - generic [ref=f3e353]:
+                    - generic [ref=f3e354]: Verified Clean
+                    - generic [ref=f3e357]:
+                      - generic [ref=f3e358]: "643"
+                      - generic [ref=f3e359]: 83%
+                  - generic [ref=f3e360]:
+                    - generic [ref=f3e361]: High-Risk Flagged
+                    - generic [ref=f3e364]:
+                      - generic [ref=f3e365]: "1"
+                      - generic [ref=f3e366]: 0%
+                  - generic [ref=f3e367]:
+                    - generic [ref=f3e368]: Pending Review
+                    - generic [ref=f3e371]:
+                      - generic [ref=f3e372]: "1"
+                      - generic [ref=f3e373]: 0%
+                  - generic [ref=f3e374]:
+                    - generic [ref=f3e375]: Resolved
+                    - generic [ref=f3e378]:
+                      - generic [ref=f3e379]: "129"
+                      - generic [ref=f3e380]: 17%
+          - region "Project timeline and operational queues" [ref=f3e381]:
+            - generic [ref=f3e382]:
+              - generic [ref=f3e383]:
+                - generic [ref=f3e390]:
+                  - generic [ref=f3e391]: Project Timeline
+                  - generic [ref=f3e392]: Track active TUPAD implementations and beneficiary enrollment progress.
+                - generic [ref=f3e393]:
+                  - generic [ref=f3e394]: Nov – Jan 2027
+                  - button "Previous month" [ref=f3e395] [cursor=pointer]
+                  - button "Next month" [ref=f3e396] [cursor=pointer]
+                  - link "View all" [ref=f3e397] [cursor=pointer]:
+                    - /url: http://127.0.0.1:8000/projects
+              - generic [ref=f3e400]:
+                - generic [ref=f3e401]:
+                  - generic [ref=f3e402]: Implementation (2026)
+                  - generic [ref=f3e403]:
+                    - generic [ref=f3e404]: Nov 2026
+                    - generic [ref=f3e405]: Dec 2026
+                    - generic [ref=f3e406]: Jan 2027
+                    - generic: Today
+                - generic [ref=f3e407]:
+                  - generic [ref=f3e408]:
+                    - generic [ref=f3e410]:
+                      - link [ref=f3e411] [cursor=pointer]:
+                        - /url: http://127.0.0.1:8000/projects/24
+                        - generic [ref=f3e415]:
+                          - paragraph [ref=f3e416]: lob tupad sample 3
+                          - paragraph [ref=f3e417]: 2 / 3 bens
+                      - generic [ref=f3e418]: 67%
+                    - link "Malaybalay City Dec 20 – Dec 29" [ref=f3e420] [cursor=pointer]:
+                      - /url: http://127.0.0.1:8000/projects/24
+                      - generic [ref=f3e422]: Malaybalay City
+                      - generic [ref=f3e423]: Dec 20 – Dec 29
+                  - generic [ref=f3e424]:
+                    - generic [ref=f3e426]:
+                      - link [ref=f3e427] [cursor=pointer]:
+                        - /url: http://127.0.0.1:8000/projects/22
+                        - generic [ref=f3e431]:
+                          - paragraph [ref=f3e432]: lob tupad sample 2
+                          - paragraph [ref=f3e433]: 5 / 5 bens
+                      - generic [ref=f3e434]: 100%
+                    - link "Malaybalay City Nov 27 – Dec 6" [ref=f3e436] [cursor=pointer]:
+                      - /url: http://127.0.0.1:8000/projects/22
+                      - generic [ref=f3e438]: Malaybalay City
+                      - generic [ref=f3e439]: Nov 27 – Dec 6
+                  - generic [ref=f3e440]:
+                    - generic [ref=f3e442]:
+                      - link [ref=f3e443] [cursor=pointer]:
+                        - /url: http://127.0.0.1:8000/projects/20
+                        - generic [ref=f3e447]:
+                          - paragraph [ref=f3e448]: FINAL-TUPAD-LOB-MALAYBALAY-750-BENS
+                          - paragraph [ref=f3e449]: 750 / 750 bens
+                      - generic [ref=f3e450]: 100%
+                    - link "Malaybalay City Nov 27 – Dec 6" [ref=f3e452] [cursor=pointer]:
+                      - /url: http://127.0.0.1:8000/projects/20
+                      - generic [ref=f3e454]: Malaybalay City
+                      - generic [ref=f3e455]: Nov 27 – Dec 6
+            - generic [ref=f3e456]:
+              - generic [ref=f3e457]:
+                - generic [ref=f3e458]:
+                  - generic [ref=f3e459]: Pending Duplicate Queue
+                  - link "View all" [ref=f3e464] [cursor=pointer]:
+                    - /url: http://127.0.0.1:8000/duplicates?status=pending
+                - generic [ref=f3e466]:
+                  - link "75% CALVARIO, JAN MARK BARBADILLO Matches CALVARIO, JAN MARK BARBADILLO Dec 9" [ref=f3e467] [cursor=pointer]:
+                    - /url: http://127.0.0.1:8000/duplicates?status=pending
+                    - generic [ref=f3e468]:
+                      - generic [ref=f3e469]: 75%
+                      - generic [ref=f3e470]:
+                        - paragraph [ref=f3e471]: CALVARIO, JAN MARK BARBADILLO
+                        - paragraph [ref=f3e472]: Matches CALVARIO, JAN MARK BARBADILLO
+                    - generic [ref=f3e473]: Dec 9
+                  - link "50% BARING, JUNE NUÑEZ Household with BARING, JANE NUÑEZ Dec 9" [ref=f3e474] [cursor=pointer]:
+                    - /url: http://127.0.0.1:8000/duplicates?status=pending
+                    - generic [ref=f3e475]:
+                      - generic [ref=f3e476]: 50%
+                      - generic [ref=f3e477]:
+                        - paragraph [ref=f3e478]: BARING, JUNE NUÑEZ
+                        - paragraph [ref=f3e479]: Household with BARING, JANE NUÑEZ
+                    - generic [ref=f3e480]: Dec 9
+              - generic [ref=f3e481]:
+                - generic [ref=f3e482]:
+                  - generic [ref=f3e483]: Recent Activity
+                  - link "View all" [ref=f3e488] [cursor=pointer]:
+                    - /url: http://127.0.0.1:8000/audit-logs
+                - generic [ref=f3e490]:
+                  - generic [ref=f3e491]:
+                    - generic [ref=f3e492]:
+                      - generic [ref=f3e493]: SA
+                      - generic [ref=f3e494]:
+                        - paragraph [ref=f3e495]: System Administrator User System Administrator logged in
+                        - paragraph [ref=f3e496]: login
+                    - generic "Dec 10, 2026 11:26 PM PHT" [ref=f3e497]: 4m
+                  - generic [ref=f3e498]:
+                    - generic [ref=f3e499]:
+                      - generic [ref=f3e500]: SA
+                      - generic [ref=f3e501]:
+                        - paragraph [ref=f3e502]: System Administrator User System Administrator logged in
+                        - paragraph [ref=f3e503]: login
+                    - generic "Dec 10, 2026 10:38 PM PHT" [ref=f3e504]: 52m
+                  - generic [ref=f3e505]:
+                    - generic [ref=f3e506]:
+                      - generic [ref=f3e507]: SA
+                      - generic [ref=f3e508]:
+                        - paragraph [ref=f3e509]: System Administrator User System Administrator logged out
+                        - paragraph [ref=f3e510]: logout
+                    - generic "Dec 10, 2026 10:37 PM PHT" [ref=f3e511]: 53m
+                  - generic [ref=f3e512]:
+                    - generic [ref=f3e513]:
+                      - generic [ref=f3e514]: SA
+                      - generic [ref=f3e515]:
+                        - paragraph [ref=f3e516]: System Administrator User System Administrator logged in
+                        - paragraph [ref=f3e517]: login
+                    - generic "Dec 10, 2026 10:32 PM PHT" [ref=f3e518]: 58m
+          - region "Municipal Breakdown and Duplicate Distribution" [ref=f3e519]:
+            - generic [ref=f3e521]:
+              - generic [ref=f3e522]:
+                - generic [ref=f3e528]:
+                  - generic [ref=f3e529]: Bukidnon LGU Analytics
+                  - generic [ref=f3e530]: Municipal Breakdown, Duplicate Distribution, and Recent Registrations across Bukidnon.
+                - tablist [ref=f3e531]:
+                  - tab "Municipal Breakdown" [selected] [ref=f3e532] [cursor=pointer]
+                  - tab "Duplicate Distribution" [ref=f3e533] [cursor=pointer]
+                  - tab "Recent Registrations" [ref=f3e534] [cursor=pointer]
+              - tabpanel "Municipal Breakdown" [ref=f3e535]:
+                - generic [ref=f3e536]:
+                  - generic [ref=f3e537]:
+                    - generic [ref=f3e538]: Total Beneficiaries per Municipality compared with flagged duplicates.
+                    - generic [ref=f3e539]:
+                      - generic [ref=f3e540]: Beneficiaries
+                      - generic [ref=f3e542]: Flagged Duplicates
+                  - application [ref=f3e548]:
+                    - generic [ref=f3e552]:
+                      - generic [ref=f3e553]: Malaybalay City
+                      - generic [ref=f3e556]:
+                        - generic [ref=f3e557]: "0"
+                        - generic [ref=f3e559]: "200"
+                        - generic [ref=f3e561]: "400"
+                        - generic [ref=f3e563]: "600"
+                        - generic [ref=f3e565]: "800"
+                  - generic [ref=f3e567]:
+                    - generic [ref=f3e568]: Duplication Risk Level
+                    - generic [ref=f3e569]:
+                      - generic [ref=f3e570]:
+                        - strong [ref=f3e572]: 100%
+                        - text: Exact (0)
+                      - generic [ref=f3e573]:
+                        - strong [ref=f3e575]: 85%–99%
+                        - text: High (0)
+                      - generic [ref=f3e576]:
+                        - strong [ref=f3e578]: 70%–84%
+                        - text: Moderate (1)
+                      - generic [ref=f3e579]:
+                        - strong [ref=f3e581]: <70%
+                        - text: Household (1)
+  - generic [aria-hidden] [ref=f3e582]: "0"

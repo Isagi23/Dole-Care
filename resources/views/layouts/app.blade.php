@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-slate-50">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-background">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,37 +14,39 @@
     {{-- Fonts --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
+    @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('vite')
     @stack('styles')
 
-    {{-- Bulletproof Synchronized Transitions for Expanded & Collapsed Sidebar --}}
+    {{-- Synchronized Transitions for Expanded & Collapsed Sidebar --}}
     <style>
         @media (min-width: 1024px) {
             aside.sidebar-expanded {
-                width: 16rem !important; /* 256px */
+                width: 15.75rem !important; /* 252px */
             }
             aside.sidebar-collapsed {
-                width: 5rem !important; /* 80px */
+                width: 4.75rem !important; /* 76px */
             }
             .layout-main.content-expanded {
-                padding-left: 16rem !important; /* 256px */
+                padding-left: 15.75rem !important; /* 252px */
             }
             .layout-main.content-collapsed {
-                padding-left: 5rem !important; /* 80px */
+                padding-left: 4.75rem !important; /* 76px */
             }
         }
     </style>
 </head>
-<body class="h-full font-sans antialiased text-slate-900 bg-slate-50"
+<body class="h-full font-sans antialiased text-foreground bg-background"
       x-data="{
           sidebarOpen: window.innerWidth >= 1024,
           mobileMenuOpen: false
       }"
       @keydown.escape.window="mobileMenuOpen = false"
       @resize.window="if (window.innerWidth >= 1024) mobileMenuOpen = false">
-    <div class="min-h-screen bg-slate-50">
+    <div class="min-h-screen bg-background">
         {{-- Mobile Sidebar Backdrop Overlay --}}
         <div x-show="mobileMenuOpen"
              @click="mobileMenuOpen = false"
@@ -54,7 +56,7 @@
              x-transition:leave="transition-opacity ease-linear duration-200"
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
-             class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs lg:hidden"
+             class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden"
              style="display: none;"
              aria-hidden="true"></div>
 
@@ -67,7 +69,7 @@
             @include('layouts.partials.topbar')
 
             {{-- Main Content View --}}
-            <main class="flex-1 p-3.5 sm:p-6 lg:p-8">
+            <main class="flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
                 {{-- Centered Flash Notification Popups --}}
                 @php
                     $flashType = session('success') ? 'success' : (session('error') ? 'error' : (session('warning') ? 'warning' : null));
