@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T15:36:00Z",
+  "title": "Design System: DOLE-CARE",
+  "extensions": {
+    "colors": {
+      "dole-royal-blue": "#0038a8",
+      "dole-blue-deep": "#00297a",
+      "dole-blue-wash": "#eef3fc",
+      "dole-blue-muted": "#dce5f5",
+      "dole-crimson": "#ce1126",
+      "dole-crimson-wash": "#fdf1f2",
+      "dole-star-gold": "#fcd116",
+      "dole-amber-data": "#d99b00",
+      "dole-gold-ink": "#b47e00",
+      "dole-gold-wash": "#fef9e2",
+      "verified-emerald": "#059669",
+      "verified-emerald-wash": "#ecfdf5",
+      "workspace-canvas": "#f8f9fb",
+      "surface-white": "#ffffff",
+      "hairline-border": "#e6e8ec",
+      "ink-primary": "#0f172a",
+      "ink-muted": "#64748b"
+    },
+    "typography": {
+      "family": "Public Sans",
+      "tabularNums": true
+    },
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "2xl", "value": "1536px" }
+    ]
+  }
+}

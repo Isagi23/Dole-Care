@@ -164,7 +164,7 @@ export function TimelineAndFeedsRow({ data }: { data: DashboardPayload }) {
               )}
             </div>
           ) : (
-            <div className="relative pl-5 space-y-3.5 before:absolute before:left-[7px] before:top-3 before:bottom-3 before:w-[1.5px] before:bg-border">
+            <div className="relative pl-6 divide-y divide-border/80 before:absolute before:left-[7px] before:top-4 before:bottom-4 before:w-[1.5px] before:bg-border">
               {filteredProjects.map((project) => {
                 const meta = phaseMeta[project.phase];
                 const pct =
@@ -181,16 +181,16 @@ export function TimelineAndFeedsRow({ data }: { data: DashboardPayload }) {
                   .includes('acp');
 
                 return (
-                  <div key={project.id} className="relative">
+                  <div key={project.id} className="relative py-3.5 first:pt-1 last:pb-1">
                     {/* Vertical Timeline Node Dot */}
                     <span
-                      className={`absolute -left-5 top-5 h-3.5 w-3.5 rounded-full border-2 border-white ${meta.dot}`}
+                      className={`absolute -left-6 top-5 h-3.5 w-3.5 rounded-full border-2 border-white ${meta.dot}`}
                       aria-hidden="true"
                     />
 
                     <a
                       href={project.url}
-                      className="group block rounded-xl border border-border bg-white p-4 transition-all hover:border-[#0038A8]/35 hover:shadow-[0_4px_14px_-4px_rgba(0,56,168,0.12)]"
+                      className="group block rounded-lg -mx-2 px-2 py-1.5 transition-colors hover:bg-muted/45"
                     >
                       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                         {/* Left: Title + Metadata */}

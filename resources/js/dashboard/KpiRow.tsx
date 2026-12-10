@@ -36,7 +36,7 @@ export function KpiRow({ data }: { data: DashboardPayload }) {
     {
       label: 'Pending Validation Queue',
       value: kpis.pendingDuplicates,
-      subtitle: 'Requires Admin or Encoder review & decision',
+      subtitle: 'Awaiting Admin or Encoder review',
       href: routes.duplicatesPending,
       icon: Clock,
       borderAccent: 'border-l-[#CE1126]',
@@ -47,7 +47,7 @@ export function KpiRow({ data }: { data: DashboardPayload }) {
     {
       label: 'TUPAD Implementations',
       value: kpis.totalImplementations,
-      subtitle: `${kpis.totalAssignedBeneficiaries.toLocaleString()} beneficiaries linked across projects`,
+      subtitle: `${kpis.totalAssignedBeneficiaries.toLocaleString()} linked beneficiaries`,
       href: routes.projectsIndex,
       icon: FolderKanban,
       borderAccent: 'border-l-emerald-600',
@@ -87,8 +87,8 @@ export function KpiRow({ data }: { data: DashboardPayload }) {
                 {item.value.toLocaleString()}
               </p>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-2 text-xs font-medium text-slate-400 tabular-nums">
-              <span className="truncate">{item.subtitle}</span>
+            <div className="mt-3 flex items-center justify-between gap-2 text-xs font-medium text-slate-500 tabular-nums">
+              <span className="leading-snug">{item.subtitle}</span>
               <span
                 className={`font-semibold ${item.arrowColor} opacity-0 group-hover:opacity-100 transition-opacity shrink-0`}
                 aria-hidden="true"

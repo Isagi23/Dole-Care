@@ -90,7 +90,7 @@ export function ActivityAndStatusRow({ data }: { data: DashboardPayload }) {
             <div>
               <CardTitle className="text-[15px]">Beneficiary Activity</CardTitle>
               <CardDescription>
-                New registrations and flagged duplicate entries over time.
+                Registrations and flagged duplicates by period.
               </CardDescription>
             </div>
           </div>
