@@ -236,7 +236,9 @@
         {{-- Right Column: Animated Duotone Isometric Kanban Board + Archive Folder Box Scene --}}
         <section class="hidden items-center justify-end lg:col-span-7 lg:flex lg:pl-8 xl:pl-12" aria-label="DOLE-CARE verification board and beneficiary archive box illustration">
             <div class="w-full max-w-[600px]">
-                @include('auth.partials.login-isometric')
+                <img src="{{ asset('images/dole-login-isometric.svg') }}?v={{ filemtime(public_path('images/dole-login-isometric.svg')) }}"
+                     alt="DOLE-CARE verification board, archive folder box, ID card, and padlock"
+                     class="h-auto w-full select-none drop-shadow-[0_18px_36px_rgba(0,56,168,0.07)]">
             </div>
         </section>
     </main>

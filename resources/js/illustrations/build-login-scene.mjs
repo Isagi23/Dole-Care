@@ -25,8 +25,8 @@ const options = {
   },
 };
 
-const FRAMES = 24;
-const dur = model.motion?.duration ?? 4.6;
+const FRAMES = 16;
+const dur = model.motion?.duration ?? 4.4;
 const id = options.id;
 
 // Compute union viewBox across rest + all animation frames so moving parts never clip
