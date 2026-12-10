@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\AuditController;
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\AvailmentController;
 use App\Http\Controllers\BeneficiaryController;
 use App\Http\Controllers\BeneficiaryMergeController;
@@ -18,10 +21,19 @@ use App\Http\Controllers\SettingController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-// Guest Routes
+// Guest Routes (Rate Limited)
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('login', [LoginController::class, 'login'])->name('login.perform');
+    Route::post('login', [LoginController::class, 'login'])->middleware('throttle:login')->name('login.perform');
+
+    Route::get('register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::post('register', [RegisterController::class, 'register'])->middleware('throttle:register')->name('register.perform');
+
+    Route::get('forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
+    Route::post('forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:password-reset-request')->name('password.email');
+
+    Route::get('reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
+    Route::post('reset-password', [ResetPasswordController::class, 'reset'])->middleware('throttle:password-reset-submit')->name('password.store');
 });
 
 // Authenticated Routes
@@ -36,22 +48,32 @@ Route::middleware(['auth', 'track.activity', 'check.password.reset'])->group(fun
     // Dashboard
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Beneficiary Program Availments
-    Route::post('beneficiaries/{beneficiary}/availments', [AvailmentController::class, 'store'])->name('beneficiaries.availments.store');
-    Route::put('availments/{availment}', [AvailmentController::class, 'update'])->name('availments.update');
-    Route::delete('availments/{availment}', [AvailmentController::class, 'destroy'])->name('availments.destroy');
+    // Beneficiaries Write Operations, Availments, Merge & Archives Management (Admin, Encoder)
+    Route::middleware('role:Admin|Encoder')->group(function () {
+        Route::post('beneficiaries/{beneficiary}/availments', [AvailmentController::class, 'store'])->name('beneficiaries.availments.store');
+        Route::put('availments/{availment}', [AvailmentController::class, 'update'])->name('availments.update');
+        Route::delete('availments/{availment}', [AvailmentController::class, 'destroy'])->name('availments.destroy');
 
-    // Beneficiaries CRUD, Merge, Archives & Search
+        Route::get('beneficiaries/create', [BeneficiaryController::class, 'create'])->name('beneficiaries.create');
+        Route::post('beneficiaries', [BeneficiaryController::class, 'store'])->name('beneficiaries.store');
+        Route::get('beneficiaries/{beneficiary}/edit', [BeneficiaryController::class, 'edit'])->name('beneficiaries.edit');
+        Route::match(['put', 'patch'], 'beneficiaries/{beneficiary}', [BeneficiaryController::class, 'update'])->name('beneficiaries.update');
+        Route::delete('beneficiaries/{beneficiary}', [BeneficiaryController::class, 'destroy'])->name('beneficiaries.destroy');
+
+        Route::post('beneficiaries/{id}/restore', [BeneficiaryController::class, 'restore'])->name('beneficiaries.restore');
+        Route::post('beneficiaries/bulk-restore', [BeneficiaryController::class, 'bulkRestore'])->name('beneficiaries.bulk-restore');
+        Route::delete('beneficiaries/{id}/force-delete', [BeneficiaryController::class, 'forceDelete'])->name('beneficiaries.force-delete');
+        Route::post('beneficiaries/bulk-force-delete', [BeneficiaryController::class, 'bulkForceDelete'])->name('beneficiaries.bulk-force-delete');
+        Route::post('beneficiaries/merge', [BeneficiaryMergeController::class, 'merge'])->name('beneficiaries.merge');
+        Route::get('beneficiaries/search-candidates', [BeneficiaryMergeController::class, 'searchCandidates'])->name('beneficiaries.search-candidates');
+        Route::post('beneficiaries/bulk-delete', [BeneficiaryController::class, 'bulkDestroy'])->name('beneficiaries.bulk-delete');
+        Route::match(['get', 'post'], 'beneficiaries/check-duplicate', [BeneficiaryController::class, 'checkDuplicate'])->name('beneficiaries.check-duplicate');
+    });
+
+    // Beneficiaries Read-Only Views (All authenticated roles)
+    Route::get('beneficiaries', [BeneficiaryController::class, 'index'])->name('beneficiaries.index');
     Route::get('beneficiaries/archived', [BeneficiaryController::class, 'archived'])->name('beneficiaries.archived');
-    Route::post('beneficiaries/{id}/restore', [BeneficiaryController::class, 'restore'])->name('beneficiaries.restore');
-    Route::post('beneficiaries/bulk-restore', [BeneficiaryController::class, 'bulkRestore'])->name('beneficiaries.bulk-restore');
-    Route::delete('beneficiaries/{id}/force-delete', [BeneficiaryController::class, 'forceDelete'])->name('beneficiaries.force-delete');
-    Route::post('beneficiaries/bulk-force-delete', [BeneficiaryController::class, 'bulkForceDelete'])->name('beneficiaries.bulk-force-delete');
-    Route::post('beneficiaries/merge', [BeneficiaryMergeController::class, 'merge'])->name('beneficiaries.merge');
-    Route::get('beneficiaries/search-candidates', [BeneficiaryMergeController::class, 'searchCandidates'])->name('beneficiaries.search-candidates');
-    Route::post('beneficiaries/bulk-delete', [BeneficiaryController::class, 'bulkDestroy'])->name('beneficiaries.bulk-delete');
-    Route::match(['get', 'post'], 'beneficiaries/check-duplicate', [BeneficiaryController::class, 'checkDuplicate'])->name('beneficiaries.check-duplicate');
-    Route::resource('beneficiaries', BeneficiaryController::class);
+    Route::get('beneficiaries/{beneficiary}', [BeneficiaryController::class, 'show'])->name('beneficiaries.show');
 
     // Privacy-Safe Yearly Participation History (Name + Program + Year only)
     Route::get('participation-history', [ParticipationHistoryController::class, 'index'])->name('history.index');
@@ -72,11 +94,26 @@ Route::middleware(['auth', 'track.activity', 'check.password.reset'])->group(fun
         Route::post('duplicates/{flag}/resolve', [DuplicateController::class, 'resolve'])->name('duplicates.resolve');
     });
 
-    // DILP Management
-    Route::post('dilp-groups/{group}/import-members', [DilpGroupController::class, 'importCoPartnerMembers'])->name('dilp.groups.import-members');
-    Route::post('dilp/groups/{group}/import-members', [DilpGroupController::class, 'importCoPartnerMembers']);
-    Route::resource('dilp/groups', DilpGroupController::class)->names('dilp.groups');
-    Route::resource('dilp/projects', DilpProjectController::class)->names('dilp.projects');
+    // DILP Management (writes: Admin, Encoder; reads: all authenticated roles)
+    Route::middleware('role:Admin|Encoder')->group(function () {
+        Route::post('dilp-groups/{group}/import-members', [DilpGroupController::class, 'importCoPartnerMembers'])->name('dilp.groups.import-members');
+        Route::post('dilp/groups/{group}/import-members', [DilpGroupController::class, 'importCoPartnerMembers']);
+        Route::get('dilp/groups/create', [DilpGroupController::class, 'create'])->name('dilp.groups.create');
+        Route::post('dilp/groups', [DilpGroupController::class, 'store'])->name('dilp.groups.store');
+        Route::get('dilp/groups/{group}/edit', [DilpGroupController::class, 'edit'])->name('dilp.groups.edit');
+        Route::match(['put', 'patch'], 'dilp/groups/{group}', [DilpGroupController::class, 'update'])->name('dilp.groups.update');
+        Route::delete('dilp/groups/{group}', [DilpGroupController::class, 'destroy'])->name('dilp.groups.destroy');
+
+        Route::get('dilp/projects/create', [DilpProjectController::class, 'create'])->name('dilp.projects.create');
+        Route::post('dilp/projects', [DilpProjectController::class, 'store'])->name('dilp.projects.store');
+        Route::get('dilp/projects/{project}/edit', [DilpProjectController::class, 'edit'])->name('dilp.projects.edit');
+        Route::match(['put', 'patch'], 'dilp/projects/{project}', [DilpProjectController::class, 'update'])->name('dilp.projects.update');
+        Route::delete('dilp/projects/{project}', [DilpProjectController::class, 'destroy'])->name('dilp.projects.destroy');
+    });
+    Route::get('dilp/groups', [DilpGroupController::class, 'index'])->name('dilp.groups.index');
+    Route::get('dilp/groups/{group}', [DilpGroupController::class, 'show'])->name('dilp.groups.show');
+    Route::get('dilp/projects', [DilpProjectController::class, 'index'])->name('dilp.projects.index');
+    Route::get('dilp/projects/{project}', [DilpProjectController::class, 'show'])->name('dilp.projects.show');
 
     // Projects (browse: all roles; manage: Admin, Encoder)
     Route::middleware('role:Admin|Encoder')->group(function () {
@@ -105,7 +142,8 @@ Route::middleware(['auth', 'track.activity', 'check.password.reset'])->group(fun
     Route::middleware('role:Admin')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
-        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::post('users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
+        Route::post('users/{user}/reject', [UserController::class, 'reject'])->name('users.reject');
         Route::post('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
 
         Route::get('audit-logs', [AuditController::class, 'index'])->name('audit.index');

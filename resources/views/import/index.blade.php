@@ -509,19 +509,18 @@
         @include('import.partials.file-viewer-modal')
     </div>
 
-    {{-- Secondary Section: Full-Width Import History Logs --}}
-    <div class="gov-card p-6">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+    {{-- Secondary Section: Full-Width Import History Logs (shadcn/ui Table) --}}
+    <div class="shadcn-table-card overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
-                <h3 class="text-base font-extrabold text-slate-900">Import Logs &amp; History</h3>
-                <p class="text-xs font-medium text-slate-500">Audit trail of uploaded Excel and CSV masterlist batches</p>
+                <h3 class="text-sm font-semibold text-foreground">Import Logs &amp; History</h3>
+                <p class="text-xs text-muted-foreground">Audit trail of uploaded Excel and CSV masterlist batches</p>
             </div>
-            @include('partials.per-page-select')
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+            <table class="shadcn-table">
+                <thead>
                     <tr>
                         <th class="px-4 py-3 font-bold">Filename</th>
                         <th class="px-4 py-3 font-bold">Uploaded By</th>
@@ -530,7 +529,7 @@
                         <th class="px-4 py-3 text-right font-bold">Action</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200/80 text-xs font-medium bg-white">
+                <tbody>
                     @forelse($logs as $log)
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="px-4 py-3 font-bold text-slate-900">{{ $log->original_filename ?: $log->filename }}</td>
@@ -567,11 +566,7 @@
             </table>
         </div>
 
-        @if($logs->hasPages())
-            <div class="mt-4">
-                {{ $logs->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$logs" label="import logs" />
     </div>
 </div>
 

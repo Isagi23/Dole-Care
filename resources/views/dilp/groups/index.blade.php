@@ -19,10 +19,10 @@
     </div>
 </div>
 
-<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+<div class="shadcn-table-card overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs min-w-[750px]">
-            <thead class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <table class="shadcn-table min-w-[750px]">
+            <thead>
                 <tr>
                     <th class="px-5 py-3.5 min-w-[220px]">Group / Association Name</th>
                     <th class="px-5 py-3.5 whitespace-nowrap min-w-[180px]">Co-Partner Organization</th>
@@ -31,7 +31,7 @@
                     <th class="px-5 py-3.5 text-right whitespace-nowrap min-w-[180px]">Actions</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 font-medium bg-white">
+            <tbody>
                 @forelse($groups as $g)
                     @php
                         $groupInitials = strtoupper(substr($g->group_name, 0, 2));
@@ -108,6 +108,6 @@
             </tbody>
         </table>
     </div>
-    <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50">{{ $groups->links() }}</div>
+    <x-table-pagination :paginator="$groups" label="groups" />
 </div>
 @endsection

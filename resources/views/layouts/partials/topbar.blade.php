@@ -101,7 +101,7 @@
                  x-transition:leave="transition-[opacity,transform] ease-out duration-100"
                  x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                  x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
-                 class="origin-top-right absolute right-0 mt-2 w-56 rounded-2xl border border-border bg-white p-1.5 shadow-[0_10px_30px_rgba(15,23,42,0.10)] z-50"
+                 class="origin-top-right absolute right-0 mt-2 w-56 rounded-xl border border-border bg-white p-1.5 shadow-none z-50"
                  style="display: none;">
                 <div class="px-3 py-2 border-b border-border mb-1">
                     <div class="flex items-center justify-between gap-2">

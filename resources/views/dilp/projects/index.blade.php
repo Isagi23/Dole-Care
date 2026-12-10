@@ -70,11 +70,11 @@
     </div>
 </form>
 
-{{-- DILP Projects Table --}}
-<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+{{-- DILP Projects Table (shadcn/ui) --}}
+<div class="shadcn-table-card overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs min-w-[820px]">
-            <thead class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <table class="shadcn-table min-w-[820px]">
+            <thead>
                 <tr>
                     <th class="px-5 py-3.5 whitespace-nowrap">
                         @if($activeType === 'individual')
@@ -95,7 +95,7 @@
                     <th class="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 font-medium bg-white">
+            <tbody>
                 @forelse($projects as $p)
                     @php
                         $liqStatus = strtolower($p->liquidation_status);
@@ -201,8 +201,6 @@
             </tbody>
         </table>
     </div>
-    @if($projects->hasPages())
-        <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50">{{ $projects->links() }}</div>
-    @endif
+    <x-table-pagination :paginator="$projects" label="projects" />
 </div>
 @endsection

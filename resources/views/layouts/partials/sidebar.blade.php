@@ -231,7 +231,10 @@
                         <svg class="h-5 w-5 shrink-0 transition-colors {{ $isUsers ? $iconActive : $iconIdle }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.85">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
                         </svg>
-                        <span :class="{'lg:hidden': !sidebarOpen}" class="truncate">User Accounts</span>
+                        <span :class="{'lg:hidden': !sidebarOpen}" class="flex-1 truncate">User Accounts</span>
+                        @if(($navPendingUsersCount ?? 0) > 0)
+                            <span :class="{'lg:hidden': !sidebarOpen}" title="Pending staff account requests" class="rounded-full bg-[#FEF9E2] border border-[#FCD116]/70 px-2 py-0.5 text-[10px] font-semibold text-[#8A6100] tabular-nums">{{ $navPendingUsersCount }}</span>
+                        @endif
                     </a>
                 </li>
 

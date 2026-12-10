@@ -221,9 +221,8 @@
             @endif
         </div>
 
-        {{-- Search Input Form + Per-Page Filter --}}
+        {{-- Search Input Form --}}
         <div class="flex flex-wrap items-center gap-3">
-            @include('partials.per-page-select')
             <form method="GET" action="{{ route('projects.index') }}" class="flex items-center gap-2">
                 @if($selected)
                     <input type="hidden" name="program" value="{{ $selected->code }}">
@@ -440,9 +439,9 @@
 @include('import.partials.file-viewer-modal')
 </div>
 
-{{-- Pagination Links --}}
-<div class="mt-6">
-    {{ $projects->links() }}
+{{-- Unified shadcn/ui Pagination Footer --}}
+<div class="mt-6 overflow-hidden rounded-xl border border-border bg-white">
+    <x-table-pagination :paginator="$projects" label="projects" class="border-t-0" />
 </div>
 
 @push('scripts')

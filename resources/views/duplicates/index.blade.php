@@ -855,9 +855,9 @@
         </div>
     @endforelse
 
-    {{-- Pagination --}}
-    <div class="mt-4">
-        {{ $flags->links() }}
+    {{-- Unified shadcn/ui Pagination Footer --}}
+    <div class="mt-4 overflow-hidden rounded-xl border border-border bg-white">
+        <x-table-pagination :paginator="$flags" label="duplicate flags" class="border-t-0" />
     </div>
 
     {{-- 2. Side-by-Side Duplication Comparison Modal (Panelist: Mark Ian Mukara) --}}

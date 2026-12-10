@@ -232,11 +232,11 @@
     @endif
 </div>
 
-{{-- Roster Table --}}
-<div class="gov-card overflow-hidden">
+{{-- Roster Table (shadcn/ui) --}}
+<div class="shadcn-table-card overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
-            <thead class="bg-slate-100/80 text-[10px] font-black uppercase tracking-wider text-slate-600 border-b border-slate-200">
+        <table class="shadcn-table">
+            <thead>
                 <tr>
                     <th class="px-4 py-3.5">Beneficiary Full Name</th>
                     <th class="px-4 py-3.5">DOB / Age / Sex</th>
@@ -246,7 +246,7 @@
                     <th class="px-4 py-3.5 text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody>
                 @forelse($members as $bp)
                     @php $ben = $bp->beneficiary; @endphp
                     <tr class="hover:bg-slate-50/70 transition">
@@ -343,11 +343,7 @@
         </table>
     </div>
 
-    @if($members->hasPages())
-        <div class="border-t border-slate-200 p-4">
-            {{ $members->links() }}
-        </div>
-    @endif
+    <x-table-pagination :paginator="$members" label="members" />
 </div>
 
 @push('scripts')

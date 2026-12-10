@@ -20,6 +20,14 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
@@ -283,60 +291,57 @@ export function MunicipalAnalyticsSection({
             </CardContent>
           </TabsContent>
 
-          {/* Tab 3: Recent Registrations Table */}
+          {/* Tab 3: Recent Registrations Table (shadcn/ui Table) */}
           <TabsContent value="recent">
             <CardContent className="pt-4">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border text-[11px] font-medium text-muted-foreground">
-                      <th className="py-2.5 pr-4">Beneficiary Name</th>
-                      <th className="py-2.5 px-4">Municipality</th>
-                      <th className="py-2.5 px-4">Date of Birth</th>
-                      <th className="py-2.5 px-4 hidden md:table-cell">
+              <div className="overflow-hidden rounded-xl border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Beneficiary Name</TableHead>
+                      <TableHead>Municipality</TableHead>
+                      <TableHead>Date of Birth</TableHead>
+                      <TableHead className="hidden md:table-cell">
                         Encoded By
-                      </th>
-                      <th className="py-2.5 pl-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
+                      </TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {data.recentBeneficiaries.length === 0 ? (
-                      <tr>
-                        <td
+                      <TableRow>
+                        <TableCell
                           colSpan={5}
                           className="py-8 text-center text-muted-foreground"
                         >
                           No beneficiaries registered yet.
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ) : (
                       data.recentBeneficiaries.map((ben) => (
-                        <tr
-                          key={ben.id}
-                          className="hover:bg-muted/30 transition-colors"
-                        >
-                          <td className="py-2.5 pr-4 font-medium text-foreground">
+                        <TableRow key={ben.id}>
+                          <TableCell className="font-medium text-foreground">
                             <a
                               href={ben.url}
                               className="hover:text-[#0038A8] hover:underline"
                             >
                               {ben.fullName}
                             </a>
-                          </td>
-                          <td className="py-2.5 px-4 text-slate-600">
+                          </TableCell>
+                          <TableCell className="text-slate-600">
                             {ben.municipality}
-                          </td>
-                          <td className="py-2.5 px-4 text-slate-600 tabular-nums">
+                          </TableCell>
+                          <TableCell className="text-slate-600 tabular-nums">
                             {ben.dateOfBirth}
-                          </td>
-                          <td className="py-2.5 px-4 text-muted-foreground hidden md:table-cell">
+                          </TableCell>
+                          <TableCell className="text-muted-foreground hidden md:table-cell">
                             {ben.encodedBy}
-                          </td>
-                          <td className="py-2.5 pl-4 text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-7 px-2.5 text-[11px]"
+                              className="h-7 px-2.5 text-xs"
                               asChild
                             >
                               <a href={ben.url}>
@@ -344,12 +349,12 @@ export function MunicipalAnalyticsSection({
                                 <ArrowRight className="h-3 w-3" />
                               </a>
                             </Button>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))
                     )}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               <div className="mt-4 flex justify-end">
                 <Button variant="outline" size="sm" asChild>

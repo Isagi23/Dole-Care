@@ -44,7 +44,7 @@ class BeneficiaryController extends Controller
         // Sorting
         $sortField = $request->input('sort', 'created_at');
         $sortDir = $request->input('dir', 'desc');
-        $allowedSorts = ['full_name', 'last_name', 'date_of_birth', 'municipality', 'created_at'];
+        $allowedSorts = ['full_name', 'last_name', 'government_id_number', 'date_of_birth', 'municipality', 'created_at'];
 
         if (in_array($sortField, $allowedSorts)) {
             $query->orderBy($sortField, $sortDir === 'asc' ? 'asc' : 'desc');
@@ -944,10 +944,24 @@ class BeneficiaryController extends Controller
     public function archived(Request $request): View
     {
         $query = $this->archivedFilterQuery($request)
-            ->with(['beneficiaryPrograms.program', 'creator']);
+            ->with([
+                'beneficiaryPrograms.program',
+                'beneficiaryPrograms.project:id,name,year,implementation_type,acp_partner_name',
+                'creator',
+            ]);
+
+        $sortField = (string) $request->input('sort', 'deleted_at');
+        $sortDir = $request->input('dir') === 'asc' ? 'asc' : 'desc';
+        $allowedSorts = ['government_id_number', 'full_name', 'municipality', 'deleted_at'];
+
+        if (in_array($sortField, $allowedSorts, true)) {
+            $query->orderBy($sortField, $sortDir);
+        } else {
+            $query->latest('deleted_at');
+        }
 
         $perPage = $this->resolvePerPage($request, 10);
-        $beneficiaries = $query->latest('deleted_at')->paginate($perPage)->withQueryString();
+        $beneficiaries = $query->paginate($perPage)->withQueryString();
         $programs = Program::enabled()->get();
         $municipalities = Beneficiary::onlyTrashed()
             ->distinct()

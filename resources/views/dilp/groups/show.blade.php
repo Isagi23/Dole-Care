@@ -102,8 +102,8 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                <table class="shadcn-table">
+                    <thead>
                         <tr>
                             <th class="px-4 py-3">#</th>
                             <th class="px-4 py-3">Member Name</th>
@@ -112,7 +112,7 @@
                             <th class="px-4 py-3">Date Added</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody>
                         @forelse($members as $index => $member)
                             <tr class="hover:bg-slate-50/50 transition">
                                 <td class="px-4 py-3 font-medium text-slate-400">{{ $members->firstItem() + $index }}</td>
@@ -144,11 +144,7 @@
                 </table>
             </div>
 
-            @if($members->hasPages())
-                <div class="mt-4 border-t border-slate-200 pt-3">
-                    {{ $members->links() }}
-                </div>
-            @endif
+            <x-table-pagination :paginator="$members" label="members" :show-per-page="false" class="mt-2 px-0" />
         </div>
     </div>
 </div>

@@ -36,6 +36,25 @@ class LoginController extends Controller
                 ->withInput($request->only('email'));
         }
 
+        if ($existingUser->isPendingApproval()) {
+            $message = 'Your account registration is pending administrator approval. Please wait until an administrator approves your request.';
+
+            return redirect()->route('login')
+                ->withErrors(['email' => $message])
+                ->with('error', $message)
+                ->withInput($request->only('email'));
+        }
+
+        if ($existingUser->isRejected()) {
+            $reason = $existingUser->rejection_reason ? " Reason: {$existingUser->rejection_reason}" : '';
+            $message = 'Your account registration request was declined by an administrator.'.$reason;
+
+            return redirect()->route('login')
+                ->withErrors(['email' => $message])
+                ->with('error', $message)
+                ->withInput($request->only('email'));
+        }
+
         if (! $existingUser->is_active) {
             $message = 'Your account has been deactivated. Contact an administrator.';
 

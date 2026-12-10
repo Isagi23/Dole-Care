@@ -46,21 +46,11 @@
     </form>
 </div>
 
-{{-- Audit Logs Table --}}
-<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/60 px-5 py-3 text-xs text-slate-600">
-        <span class="tabular-nums">
-            @if($logs->total() > 0)
-                Showing {{ $logs->firstItem() }}–{{ $logs->lastItem() }} of {{ number_format($logs->total()) }} log entries
-            @else
-                0 audit logs found
-            @endif
-        </span>
-        @include('partials.per-page-select')
-    </div>
+{{-- Audit Logs Table (shadcn/ui) --}}
+<div class="shadcn-table-card overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs min-w-[800px]">
-            <thead class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <table class="shadcn-table min-w-[800px]">
+            <thead>
                 <tr>
                     <th class="px-5 py-3.5 whitespace-nowrap min-w-[150px]">Timestamp</th>
                     <th class="px-5 py-3.5 whitespace-nowrap min-w-[160px]">Staff User</th>
@@ -69,7 +59,7 @@
                     <th class="px-5 py-3.5 whitespace-nowrap min-w-[110px] text-right">IP Address</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 font-medium bg-white">
+            <tbody>
                 @forelse($logs as $log)
                     @php
                         $act = $log->action;
@@ -137,8 +127,6 @@
         </table>
     </div>
 
-    <div class="border-t border-slate-100 px-6 py-4 bg-slate-50/50">
-        {{ $logs->links() }}
-    </div>
+    <x-table-pagination :paginator="$logs" label="log entries" />
 </div>
 @endsection

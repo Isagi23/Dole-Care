@@ -307,24 +307,21 @@
         </a>
     </div>
 
-    {{-- Live Matched Records Preview Table (Alphabetical Order - 7 Clean Columns) --}}
-    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-6 py-3.5">
+    {{-- Live Matched Records Preview Table (shadcn/ui Table - 7 Clean Columns) --}}
+    <div class="shadcn-table-card overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white px-5 py-4">
             <div>
-                <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">Filtered Masterlist Records Preview</h3>
-                <p class="text-[11px] font-semibold text-slate-500 mt-0.5">Sorted alphabetically by Last Name, First Name &middot; Excel &amp; CSV export in official DOLE TUPAD Annex D format (Separate Name Columns, ALL CAPS)</p>
+                <h3 class="text-sm font-semibold text-foreground">Filtered Masterlist Records Preview</h3>
+                <p class="text-xs text-muted-foreground mt-0.5">Sorted alphabetically by Last Name, First Name &middot; Excel &amp; CSV export in official DOLE TUPAD Annex D format (Separate Name Columns, ALL CAPS)</p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-                @include('partials.per-page-select')
-                <span class="rounded-full bg-slate-200/80 px-3 py-1 text-xs font-black text-slate-800 tabular-nums">
-                    Total Matches: {{ number_format($totalCount) }}
-                </span>
-            </div>
+            <span class="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground tabular-nums">
+                Total Matches: {{ number_format($totalCount) }}
+            </span>
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs min-w-[950px]">
-                <thead class="border-b border-slate-200 bg-slate-100/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+            <table class="shadcn-table min-w-[950px]">
+                <thead>
                     <tr>
                         <th class="px-4 py-3.5 w-12 text-center shrink-0">#</th>
                         <th class="px-5 py-3.5 min-w-[240px]">Beneficiary Name (Export: Last / First / Middle / Ext.)</th>
@@ -335,7 +332,7 @@
                         <th class="px-5 py-3.5 text-center whitespace-nowrap min-w-[110px]">Risk Status</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200 text-xs font-medium bg-white">
+                <tbody>
                     @forelse($previewBeneficiaries as $index => $b)
                         @php
                             $maxScore = $b->duplicateFlags->max('match_score') ?? 0;
@@ -443,11 +440,7 @@
                 </tbody>
             </table>
         </div>
-        @if($previewBeneficiaries->hasPages())
-            <div class="border-t border-slate-200/80 px-6 py-3.5 bg-slate-50/40">
-                {{ $previewBeneficiaries->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$previewBeneficiaries" label="records" />
     </div>
 </div>
 

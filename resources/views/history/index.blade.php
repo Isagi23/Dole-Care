@@ -68,21 +68,11 @@
         </form>
     </div>
 
-    {{-- Lightweight Participation Table --}}
-    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/60 px-5 py-3 text-xs text-slate-600">
-            <span class="tabular-nums">
-                @if($records->total() > 0)
-                    Showing {{ $records->firstItem() }}–{{ $records->lastItem() }} of {{ number_format($records->total()) }} records
-                @else
-                    0 participation records found
-                @endif
-            </span>
-            @include('partials.per-page-select')
-        </div>
+    {{-- Lightweight Participation Table (shadcn/ui) --}}
+    <div class="shadcn-table-card overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <table class="shadcn-table">
+                <thead>
                     <tr>
                         <th class="px-5 py-3.5">Beneficiary Name</th>
                         <th class="px-5 py-3.5">Program</th>
@@ -92,7 +82,7 @@
                         <th class="px-5 py-3.5 text-right">Status</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 bg-white font-medium">
+                <tbody>
                     @forelse($records as $rec)
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="px-5 py-3 font-extrabold text-slate-900">
@@ -132,11 +122,7 @@
                 </tbody>
             </table>
         </div>
-        @if($records->hasPages())
-            <div class="border-t border-slate-100 bg-slate-50/50 px-6 py-3.5">
-                {{ $records->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$records" label="records" />
     </div>
 </div>
 @endsection
