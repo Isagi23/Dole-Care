@@ -13,6 +13,21 @@ class TrackLastActivity
     {
         if (Auth::check()) {
             $user = Auth::user();
+
+            // Immediately revoke active sessions when an account is deactivated or not approved
+            if (! $user->is_active || ! $user->isApproved()) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                $message = $user->isPendingApproval()
+                    ? 'Your account is pending administrator approval.'
+                    : 'Your account has been deactivated. Contact an administrator.';
+
+                return redirect()->route('login')
+                    ->with('error', $message);
+            }
+
             $timeout = (int) config('app.auto_logout_minutes', 15);
             $lastActivity = $user->last_activity_at;
 

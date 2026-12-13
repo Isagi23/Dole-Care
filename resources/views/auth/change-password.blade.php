@@ -32,7 +32,7 @@
             <div x-data="{ showNew: false }">
                 <label for="password" class="mb-1.5 block text-sm font-medium text-gray-700">New Password</label>
                 <div class="relative">
-                    <input :type="showNew ? 'text' : 'password'" name="password" id="password" required
+                    <input :type="showNew ? 'text' : 'password'" name="password" id="password" required placeholder="Min. 8 chars with uppercase, number &amp; symbol"
                            class="w-full rounded-lg border border-gray-300 px-4 py-2.5 pr-11 text-sm shadow-sm transition focus:border-dole-blue focus:outline-none focus:ring-2 focus:ring-dole-blue/20">
                     <button type="button" @click="showNew = !showNew" class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 hover:text-dole-blue focus:outline-none transition cursor-pointer" tabindex="-1" aria-label="Toggle new password visibility">
                         <svg x-show="!showNew" class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -44,6 +44,7 @@
                         </svg>
                     </button>
                 </div>
+                <p class="mt-1 text-xs text-gray-500">Must be at least 8 characters and include uppercase, lowercase, a number, and a special character (e.g. @, #, !, $).</p>
                 @error('password')
                     <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                 @enderror

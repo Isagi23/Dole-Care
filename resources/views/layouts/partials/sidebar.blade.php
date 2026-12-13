@@ -180,7 +180,12 @@
                        :class="!sidebarOpen ? 'lg:justify-center lg:px-2' : ''"
                        class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition {{ request()->routeIs('users.*') ? 'bg-blue-800 text-white font-bold shadow-xs' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }}">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
-                        <span :class="{'lg:hidden': !sidebarOpen}" class="truncate">User Accounts</span>
+                        <span :class="{'lg:hidden': !sidebarOpen}" class="truncate flex-1">User Accounts</span>
+                        @if(($navPendingUsersCount ?? 0) > 0)
+                            <span :class="{'lg:hidden': !sidebarOpen}" class="rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 tabular-nums">
+                                {{ $navPendingUsersCount }}
+                            </span>
+                        @endif
                     </a>
                 </li>
                 <li>

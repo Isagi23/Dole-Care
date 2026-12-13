@@ -127,3 +127,7 @@ input:focus, select:focus, textarea:focus {
     padding-left: 5rem !important; /* 80px */
   }
 }
+
+[x-cloak] {
+  display: none !important;
+}

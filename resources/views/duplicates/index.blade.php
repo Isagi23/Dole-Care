@@ -781,6 +781,7 @@
                     <p class="font-black text-slate-800 uppercase tracking-wider text-[10px]">{{ $isHousehold ? 'Household & Address Verification Insights:' : 'Detection & Audit Insights Breakdown:' }}</p>
                     <div class="space-y-1.5">
                         @foreach($flag->matched_fields as $key => $detail)
+                            @continue($key === 'score_breakdown' || ! is_string($detail))
                             @if($key === 'cross_program')
                                 @foreach(explode(' | ', $detail) as $conflict)
                                     <div class="flex items-start gap-2.5 rounded-lg bg-red-50/80 border border-red-200/80 p-2.5 text-xs text-red-950 font-semibold">
