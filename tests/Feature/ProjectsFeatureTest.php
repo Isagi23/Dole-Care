@@ -247,7 +247,12 @@ test('projects masterlist displays delete button on each project card and allows
         ->delete(route('projects.destroy', $project))
         ->assertRedirect(route('projects.index'));
 
-    $this->assertDatabaseMissing('projects', ['id' => $project->id]);
+    $this->assertSoftDeleted('projects', ['id' => $project->id]);
+
+    $this->actingAs($this->admin)
+        ->get(route('beneficiaries.archived', ['tab' => 'projects']))
+        ->assertOk()
+        ->assertSee('TUPAD Removable Batch');
 });
 
 test('type of implementation uses a two-option select dropdown restricted to Direct Implementation and ACP / Co-Partner (LGU)', function () {
@@ -359,7 +364,11 @@ test('acp implementation allows specifying, searching, displaying, and clearing 
             'implementation_type' => 'ACP / Co-Partner (LGU)',
             'acp_partner_name' => 'LGU Malaybalay City',
             'municipality' => 'Malaybalay City',
+            'target_beneficiaries' => 200,
             'year' => 2026,
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-10',
+            'implementation_days' => 10,
         ])
         ->assertRedirect();
 
@@ -452,7 +461,10 @@ test('creating a project with a valid TUPAD Excel file populates beneficiaries i
             'implementation_type' => 'ACP / Co-Partner (LGU)',
             'acp_partner_name' => 'LGU Malaybalay City',
             'municipality' => 'Malaybalay City',
+            'target_beneficiaries' => 2,
             'year' => 2026,
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-10',
             'implementation_days' => 10,
             'file' => $upload,
         ]);
@@ -501,7 +513,13 @@ test('creating a project with an invalid Excel file blocks upload without creati
             ->post(route('projects.store'), [
                 'program_id' => $this->tupad->id,
                 'name' => 'Should Not Be Created',
+                'implementation_type' => 'Direct Implementation',
+                'municipality' => 'Malaybalay City',
+                'target_beneficiaries' => 50,
                 'year' => 2026,
+                'start_date' => '2026-06-01',
+                'end_date' => '2026-06-10',
+                'implementation_days' => 10,
                 'file' => $upload,
             ]);
 
@@ -553,8 +571,13 @@ test('projects page and detail page support viewing and downloading the project 
         $this->actingAs($this->admin)->post(route('projects.store'), [
             'program_id' => $this->tupad->id,
             'name' => 'TUPAD View File Batch',
+            'implementation_type' => 'Direct Implementation',
             'municipality' => 'Malaybalay City',
+            'target_beneficiaries' => 50,
             'year' => 2026,
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-10',
+            'implementation_days' => 10,
             'file' => $upload,
         ])->assertRedirect();
 
@@ -622,4 +645,247 @@ test('projects page and detail page support viewing and downloading the project 
     } finally {
         @unlink($tmpPath);
     }
+});
+
+test('deleting a project archives the project and exclusive beneficiaries while keeping returning beneficiaries in other active projects active, and supports 1-click restore', function () {
+    $projectA = Project::factory()->create([
+        'program_id' => $this->tupad->id,
+        'name' => 'TUPAD Accidental Batch 2026',
+        'municipality' => 'Malaybalay City',
+        'year' => 2026,
+    ]);
+
+    $projectB = Project::factory()->create([
+        'program_id' => $this->tupad->id,
+        'name' => 'TUPAD Valid History Batch 2025',
+        'municipality' => 'Valencia City',
+        'year' => 2025,
+    ]);
+
+    // Exclusive beneficiary: only in Project A
+    $exclusiveBen = Beneficiary::create([
+        'first_name' => 'LORENA',
+        'last_name' => 'EXCLUSIVE',
+        'full_name' => 'EXCLUSIVE, LORENA',
+        'date_of_birth' => '1991-04-12',
+        'sex' => 'Female',
+        'barangay' => 'Casisang',
+        'municipality' => 'Malaybalay City',
+    ]);
+
+    // Returning beneficiary: enrolled in BOTH Project A (2026) and Project B (2025)
+    $returningBen = Beneficiary::create([
+        'first_name' => 'ROBERTO',
+        'last_name' => 'RETURNING',
+        'full_name' => 'RETURNING, ROBERTO',
+        'date_of_birth' => '1988-09-20',
+        'sex' => 'Male',
+        'barangay' => 'Poblacion',
+        'municipality' => 'Valencia City',
+    ]);
+
+    $exclusiveEnrollment = BeneficiaryProgram::create([
+        'beneficiary_id' => $exclusiveBen->id,
+        'program_id' => $this->tupad->id,
+        'project_id' => $projectA->id,
+        'availment_year' => 2026,
+        'status' => 'approved',
+    ]);
+
+    $returningEnrollmentA = BeneficiaryProgram::create([
+        'beneficiary_id' => $returningBen->id,
+        'program_id' => $this->tupad->id,
+        'project_id' => $projectA->id,
+        'availment_year' => 2026,
+        'status' => 'approved',
+    ]);
+
+    $returningEnrollmentB = BeneficiaryProgram::create([
+        'beneficiary_id' => $returningBen->id,
+        'program_id' => $this->tupad->id,
+        'project_id' => $projectB->id,
+        'availment_year' => 2025,
+        'status' => 'approved',
+    ]);
+
+    // 1. Delete (archive) Project A
+    $this->delete(route('projects.destroy', $projectA))
+        ->assertRedirect(route('projects.index'))
+        ->assertSessionHas('success');
+
+    // Project A & its enrollments are soft-deleted; exclusive beneficiary is archived
+    $this->assertSoftDeleted('projects', ['id' => $projectA->id]);
+    $this->assertSoftDeleted('beneficiary_programs', ['id' => $exclusiveEnrollment->id]);
+    $this->assertSoftDeleted('beneficiary_programs', ['id' => $returningEnrollmentA->id]);
+    $this->assertSoftDeleted('beneficiaries', ['id' => $exclusiveBen->id]);
+
+    // Safeguard: returning beneficiary and their Project B history stay ACTIVE!
+    expect(Beneficiary::whereKey($returningBen->id)->exists())->toBeTrue()
+        ->and(BeneficiaryProgram::whereKey($returningEnrollmentB->id)->exists())->toBeTrue();
+
+    // Active Masterlist has returning beneficiary, NOT exclusive beneficiary, and 0 unassigned records
+    $this->get(route('beneficiaries.index'))
+        ->assertOk()
+        ->assertSee('RETURNING, ROBERTO')
+        ->assertDontSee('EXCLUSIVE, LORENA');
+
+    $this->get(route('beneficiaries.index', ['project_id' => 'unassigned']))
+        ->assertOk()
+        ->assertDontSee('EXCLUSIVE, LORENA')
+        ->assertDontSee('RETURNING, ROBERTO');
+
+    // Archives -> Deleted Projects tab lists Project A with both archived & returning-kept-active counts
+    $this->get(route('beneficiaries.archived', ['tab' => 'projects']))
+        ->assertOk()
+        ->assertSee('TUPAD Accidental Batch 2026')
+        ->assertSee('1 archived beneficiary')
+        ->assertSee('1 returning kept active')
+        ->assertSee(route('projects.restore', $projectA->id), false)
+        ->assertSee(route('projects.force-delete', $projectA->id), false);
+
+    // Archives -> Archived Beneficiaries tab filtered by the deleted project shows exclusiveBen
+    $this->get(route('beneficiaries.archived', ['tab' => 'beneficiaries', 'project_id' => $projectA->id]))
+        ->assertOk()
+        ->assertSee('EXCLUSIVE, LORENA')
+        ->assertSee('TUPAD Accidental Batch 2026');
+
+    // 2. 1-Click Restore Project A from Archives
+    $this->post(route('projects.restore', $projectA->id))
+        ->assertRedirect(route('beneficiaries.archived', ['tab' => 'projects']))
+        ->assertSessionHas('success');
+
+    expect(Project::whereKey($projectA->id)->exists())->toBeTrue()
+        ->and(Beneficiary::whereKey($exclusiveBen->id)->exists())->toBeTrue()
+        ->and(BeneficiaryProgram::whereKey($exclusiveEnrollment->id)->exists())->toBeTrue()
+        ->and(BeneficiaryProgram::whereKey($returningEnrollmentA->id)->exists())->toBeTrue()
+        ->and(BeneficiaryProgram::whereKey($returningEnrollmentB->id)->exists())->toBeTrue();
+
+    $this->get(route('projects.show', $projectA))
+        ->assertOk()
+        ->assertSee('EXCLUSIVE, LORENA')
+        ->assertSee('RETURNING, ROBERTO');
+});
+
+test('permanently deleting an archived project purges exclusive archived records while preserving returning beneficiaries and restricting force-delete to admins', function () {
+    $projectA = Project::factory()->create([
+        'program_id' => $this->tupad->id,
+        'name' => 'TUPAD Purgeable Batch 2026',
+        'municipality' => 'Maramag',
+        'year' => 2026,
+    ]);
+
+    $projectB = Project::factory()->create([
+        'program_id' => $this->tupad->id,
+        'name' => 'TUPAD Active Partner Batch 2025',
+        'municipality' => 'Maramag',
+        'year' => 2025,
+    ]);
+
+    $exclusiveBen = Beneficiary::create([
+        'first_name' => 'NANCY',
+        'last_name' => 'PURGEABLE',
+        'full_name' => 'PURGEABLE, NANCY',
+        'date_of_birth' => '1993-01-15',
+        'sex' => 'Female',
+        'barangay' => 'North Poblacion',
+        'municipality' => 'Maramag',
+    ]);
+
+    $returningBen = Beneficiary::create([
+        'first_name' => 'CARLO',
+        'last_name' => 'PRESERVED',
+        'full_name' => 'PRESERVED, CARLO',
+        'date_of_birth' => '1987-07-07',
+        'sex' => 'Male',
+        'barangay' => 'North Poblacion',
+        'municipality' => 'Maramag',
+    ]);
+
+    $exclusiveEnrollment = BeneficiaryProgram::create([
+        'beneficiary_id' => $exclusiveBen->id,
+        'program_id' => $this->tupad->id,
+        'project_id' => $projectA->id,
+        'availment_year' => 2026,
+        'status' => 'approved',
+    ]);
+
+    $returningEnrollmentA = BeneficiaryProgram::create([
+        'beneficiary_id' => $returningBen->id,
+        'program_id' => $this->tupad->id,
+        'project_id' => $projectA->id,
+        'availment_year' => 2026,
+        'status' => 'approved',
+    ]);
+
+    $returningEnrollmentB = BeneficiaryProgram::create([
+        'beneficiary_id' => $returningBen->id,
+        'program_id' => $this->tupad->id,
+        'project_id' => $projectB->id,
+        'availment_year' => 2025,
+        'status' => 'approved',
+    ]);
+
+    // Move Project A to Archives first
+    $this->delete(route('projects.destroy', $projectA))
+        ->assertRedirect(route('projects.index'));
+
+    // Encoder cannot permanently delete archived projects
+    $encoder = User::factory()->create(['is_active' => true, 'must_reset_password' => false]);
+    $encoder->assignRole('Encoder');
+
+    $this->actingAs($encoder)
+        ->delete(route('projects.force-delete', $projectA->id))
+        ->assertForbidden();
+
+    // Admin permanently deletes Project A from Archives
+    $this->actingAs($this->admin)
+        ->delete(route('projects.force-delete', $projectA->id))
+        ->assertRedirect(route('beneficiaries.archived', ['tab' => 'projects']))
+        ->assertSessionHas('success');
+
+    // Project A, its enrollments, and exclusiveBen are permanently purged
+    $this->assertDatabaseMissing('projects', ['id' => $projectA->id]);
+    $this->assertDatabaseMissing('beneficiary_programs', ['id' => $exclusiveEnrollment->id]);
+    $this->assertDatabaseMissing('beneficiary_programs', ['id' => $returningEnrollmentA->id]);
+    $this->assertDatabaseMissing('beneficiaries', ['id' => $exclusiveBen->id]);
+
+    // Safeguard: returningBen and their Project B enrollment are completely untouched!
+    expect(Beneficiary::whereKey($returningBen->id)->exists())->toBeTrue()
+        ->and(BeneficiaryProgram::whereKey($returningEnrollmentB->id)->exists())->toBeTrue();
+});
+
+test('deleted projects tab filters by search, year, and municipality', function () {
+    $project2025 = Project::factory()->create([
+        'program_id' => $this->tupad->id,
+        'name' => 'TUPAD Lantapan Cleanup',
+        'municipality' => 'Lantapan',
+        'year' => 2025,
+    ]);
+
+    $project2026 = Project::factory()->create([
+        'program_id' => $this->tupad->id,
+        'name' => 'TUPAD Quezon Roads',
+        'municipality' => 'Quezon',
+        'year' => 2026,
+    ]);
+
+    $this->delete(route('projects.destroy', $project2025))->assertRedirect();
+    $this->delete(route('projects.destroy', $project2026))->assertRedirect();
+    $this->flushSession();
+    $this->actingAs($this->admin);
+
+    $this->get(route('beneficiaries.archived', ['tab' => 'projects', 'year' => 2025]))
+        ->assertOk()
+        ->assertSee('TUPAD Lantapan Cleanup')
+        ->assertDontSee('TUPAD Quezon Roads');
+
+    $this->get(route('beneficiaries.archived', ['tab' => 'projects', 'municipality' => 'Quezon']))
+        ->assertOk()
+        ->assertSee('TUPAD Quezon Roads')
+        ->assertDontSee('TUPAD Lantapan Cleanup');
+
+    $this->get(route('beneficiaries.archived', ['tab' => 'projects', 'search' => 'Lantapan']))
+        ->assertOk()
+        ->assertSee('TUPAD Lantapan Cleanup')
+        ->assertDontSee('TUPAD Quezon Roads');
 });

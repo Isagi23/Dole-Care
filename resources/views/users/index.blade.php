@@ -4,7 +4,38 @@
 @section('page-subtitle', 'Approve Encoder/Viewer account requests and manage active staff accounts')
 
 @section('content')
-<div x-data="{ createModal: false }">
+<div x-data="{
+    createModal: false,
+    editModal: false,
+    editUser: { id: null, name: '', email: '', employee_id: '', role: 'Encoder', actionUrl: '' },
+    openEdit(user) {
+        this.editUser = user;
+        this.editModal = true;
+    }
+}">
+    @if(session('generated_recovery_code'))
+        @php $rc = session('generated_recovery_code'); @endphp
+        <div x-data="{ copied: false }" class="mb-6 rounded-2xl border border-blue-200 bg-blue-50/90 p-5 shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-blue-800">Offline One-Time Recovery Code Issued</p>
+                    <p class="text-xs font-medium text-slate-700">
+                        Share this code securely with <span class="font-extrabold text-slate-900">{{ $rc['user_name'] }}</span> ({{ $rc['email'] }}).
+                        Valid once until <span class="font-bold text-slate-900">{{ $rc['expires_at'] }}</span> on <span class="font-mono text-blue-900">/offline-reset</span>.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="rounded-xl border border-blue-300 bg-white px-4 py-2 font-mono text-lg font-black tracking-widest text-blue-900 shadow-2xs select-all">{{ $rc['code'] }}</span>
+                    <button type="button"
+                            @click="navigator.clipboard?.writeText('{{ $rc['code'] }}'); copied = true; setTimeout(() => copied = false, 2500)"
+                            class="rounded-xl bg-blue-800 hover:bg-blue-900 px-3.5 py-2.5 text-xs font-extrabold text-white transition cursor-pointer">
+                        <span x-show="!copied">Copy</span>
+                        <span x-show="copied" x-cloak>Copied!</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
     {{-- Header Action Bar --}}
     <div class="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3">
@@ -229,11 +260,7 @@
                             </td>
 
                             <td class="px-5 py-3.5 whitespace-nowrap">
-                                @if($u->isRejected())
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-600">
-                                        Rejected
-                                    </span>
-                                @elseif($u->is_active)
+                                @if($u->is_active)
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
                                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                                         Active
@@ -247,7 +274,35 @@
                             </td>
 
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                @if($u->isApproved())
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    <button type="button"
+                                            @click="openEdit({
+                                                id: {{ $u->id }},
+                                                name: @js($u->name),
+                                                email: @js($u->email),
+                                                employee_id: @js($u->employee_id ?? ''),
+                                                role: @js(in_array($roleName, ['Encoder', 'Viewer'], true) ? $roleName : 'Viewer'),
+                                                actionUrl: @js(route('users.update', $u))
+                                            })"
+                                            class="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition shadow-2xs cursor-pointer">
+                                        Edit
+                                    </button>
+
+                                    @if($u->is_active)
+                                        <form action="{{ route('users.recovery-code', $u) }}" method="POST"
+                                              data-confirm="Generate a 15-minute single-use offline recovery code for {{ $u->name }} ({{ $u->email }})?"
+                                              data-confirm-title="Generate Offline Recovery Code"
+                                              data-confirm-btn="Generate Code"
+                                              data-confirm-variant="primary"
+                                              class="inline">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white transition shadow-2xs cursor-pointer">
+                                                Recovery Code
+                                            </button>
+                                        </form>
+                                    @endif
+
                                     <form action="{{ route('users.toggle-status', $u) }}" method="POST"
                                           data-confirm="{{ $u->is_active ? 'Are you sure you want to deactivate user ' . $u->name . '? Their active sessions will be terminated immediately.' : 'Are you sure you want to reactivate user ' . $u->name . '?' }}"
                                           data-confirm-title="{{ $u->is_active ? 'Deactivate User Account' : 'Activate User Account' }}"
@@ -256,13 +311,25 @@
                                           class="inline">
                                         @csrf
                                         <button type="submit" class="inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition shadow-2xs cursor-pointer
-                                            {{ $u->is_active ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-600 hover:text-white' : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-600 hover:text-white' }}">
+                                            {{ $u->is_active ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-600 hover:text-white' : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-600 hover:text-white' }}">
                                             <span>{{ $u->is_active ? 'Deactivate' : 'Activate' }}</span>
                                         </button>
                                     </form>
-                                @else
-                                    <span class="text-[11px] text-slate-400 italic">Declined</span>
-                                @endif
+
+                                    <form action="{{ route('users.destroy', $u) }}" method="POST"
+                                          data-confirm="Remove staff account for {{ $u->name }} ({{ $u->email }})? They will be logged out immediately and removed from active staff while preserving audit history."
+                                          data-confirm-title="Remove Staff Account"
+                                          data-confirm-btn="Yes, Remove"
+                                          data-confirm-variant="danger"
+                                          class="inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-600 hover:text-white transition shadow-2xs cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -276,6 +343,56 @@
             </table>
         </div>
         <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50">{{ $users->links() }}</div>
+    </div>
+
+    {{-- Edit Staff Modal --}}
+    <div x-show="editModal" x-cloak x-transition.opacity.duration.200ms
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200" @click.away="editModal = false">
+            <div class="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-sm font-extrabold text-slate-900">Edit Staff Account</h3>
+                <button type="button" @click="editModal = false" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer">&times;</button>
+            </div>
+            <form :action="editUser.actionUrl" method="POST" class="space-y-4">
+                @csrf
+                @method('PUT')
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-slate-700">Full Name *</label>
+                    <input type="text" name="name" x-model="editUser.name" required
+                           class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/20">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-slate-700">Email Address *</label>
+                    <input type="email" name="email" x-model="editUser.email" required
+                           class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/20">
+                </div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label class="mb-1 block text-xs font-bold text-slate-700">Employee ID</label>
+                        <input type="text" name="employee_id" x-model="editUser.employee_id"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/20">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-bold text-slate-700">Assigned Role *</label>
+                        <select name="role" x-model="editUser.role" required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/20 cursor-pointer">
+                            <option value="Encoder">Encoder</option>
+                            <option value="Viewer">Viewer</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                    <button type="button" @click="editModal = false"
+                            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="rounded-xl bg-blue-800 hover:bg-blue-900 px-4 py-2 text-xs font-extrabold text-white shadow-xs cursor-pointer">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 @endsection

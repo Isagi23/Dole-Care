@@ -78,12 +78,12 @@ test('fuzzy duplicate detection flags Caliao, Atheo Jessar when entering Caliao,
     expect($matches)->toHaveCount(1)
         ->and($matches->first()->id)->toBe($existing->id);
 
-    // 2. Verify DuplicateDetectionService returns duplicate flag (score >= 75)
+    // 2. Verify DuplicateDetectionService returns duplicate flag (Similar First 5 + Exact Last 20 = 25)
     $checkResult = $this->duplicateService->checkDuplicates($candidateData);
     expect($checkResult['has_duplicates'])->toBeTrue()
         ->and($checkResult['flags'])->toHaveCount(1)
         ->and($checkResult['flags'][0]['matched_beneficiary_id'])->toBe($existing->id)
-        ->and($checkResult['flags'][0]['match_score'])->toBeGreaterThanOrEqual(75);
+        ->and($checkResult['flags'][0]['match_score'])->toBe(25);
 
     // 3. Verify HTTP API endpoint triggers 409 status code
     $response = $this->actingAs($this->admin)->postJson(route('beneficiaries.check-duplicate'), $candidateData);

@@ -34,43 +34,64 @@
                 <div>
                     <div class="flex items-center gap-2 mb-1">
                         <span class="inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg bg-red-600 text-[10px] font-black text-white shadow-2xs shrink-0 tabular-nums">100%</span>
-                        <h4 class="font-extrabold text-red-950 text-xs">Exact Match</h4>
+                        <h4 class="font-extrabold text-red-950 text-xs">Exact Duplicate</h4>
                     </div>
-                    <p class="text-[11px] text-red-800 leading-relaxed">All records match identically (Full Name, Birthdate, and Address / Gov ID).</p>
+                    <p class="text-[11px] text-red-800 leading-relaxed">All 6 scored fields match identically (Last, Middle, First Name, B-Day, Address &amp; Gov ID).</p>
                 </div>
             </div>
 
-            {{-- High Similarity Risk (85% - 99%) --}}
+            {{-- High Probability Duplicate (80% - 99%) --}}
             <div class="rounded-xl border border-orange-200 bg-orange-50/60 p-3 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg bg-orange-500 text-[10px] font-black text-white shadow-2xs shrink-0 tabular-nums">85%–99%</span>
-                        <h4 class="font-extrabold text-orange-950 text-xs">Wrong Spelling / Human Error</h4>
+                        <span class="inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg bg-orange-500 text-[10px] font-black text-white shadow-2xs shrink-0 tabular-nums">80%–99%</span>
+                        <h4 class="font-extrabold text-orange-950 text-xs">High Probability Duplicate</h4>
                     </div>
-                    <p class="text-[11px] text-orange-800 leading-relaxed">Misspelled name, phonetic similarity, or single-digit birthdate encoding typo.</p>
+                    <p class="text-[11px] text-orange-800 leading-relaxed">Core identity matches (Last, Middle, B-Day, Gov ID) with only a minor typo, moved barangay, or different ID type.</p>
                 </div>
             </div>
 
-            {{-- Moderate Similarity Risk (70% - 84%) --}}
+            {{-- Possible Duplicate (55% - 79%) --}}
             <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg bg-amber-500 text-[10px] font-black text-white shadow-2xs shrink-0 tabular-nums">70%–84%</span>
-                        <h4 class="font-extrabold text-amber-950 text-xs">Missing Suffix / Middle Name</h4>
+                        <span class="inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg bg-amber-500 text-[10px] font-black text-white shadow-2xs shrink-0 tabular-nums">55%–79%</span>
+                        <h4 class="font-extrabold text-amber-950 text-xs">Possible Duplicate</h4>
                     </div>
-                    <p class="text-[11px] text-amber-800 leading-relaxed">Missing Jr./Sr. suffix, same name with different middle name, or namesake.</p>
+                    <p class="text-[11px] text-amber-800 leading-relaxed">Several key fields match, but 1–2 core fields differ or are not provided — compare side-by-side.</p>
                 </div>
             </div>
 
-            {{-- Low Similarity / Distinct (< 70%) --}}
+            {{-- Low Match (< 55%) --}}
             <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg bg-emerald-600 text-[10px] font-black text-white shadow-2xs shrink-0 tabular-nums">&lt; 70%</span>
-                        <h4 class="font-extrabold text-emerald-950 text-xs">Below Threshold</h4>
+                        <span class="inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg bg-emerald-600 text-[10px] font-black text-white shadow-2xs shrink-0 tabular-nums">&lt; 55%</span>
+                        <h4 class="font-extrabold text-emerald-950 text-xs">Low Match (Review)</h4>
                     </div>
-                    <p class="text-[11px] text-emerald-800 leading-relaxed">Divergent record details below the 70% DOLE duplicate flagging cutoff.</p>
+                    <p class="text-[11px] text-emerald-800 leading-relaxed">Only 1–2 fields match (siblings, relatives, or household co-availment check).</p>
                 </div>
+            </div>
+        </div>
+
+        {{-- 100-Point Field Scoring Weights (Full / Half / Zero) --}}
+        <div class="mt-3 rounded-xl border border-blue-200/80 bg-white p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-blue-900">Weighted Scoring Rubric (Total: 100 Points)</p>
+                <span class="text-[10px] font-bold text-slate-500">Exact = Full pts &middot; Typo / Partial = Half pts &middot; Different / Missing = 0 pts</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                @foreach(\App\Services\DuplicateDetectionService::SCORING_WEIGHTS as $weightMeta)
+                    <div class="flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs {{ ($weightMeta['group'] ?? '') === 'core' ? 'border-blue-200 bg-blue-50/50' : 'border-slate-200 bg-slate-50/70' }}">
+                        <div class="min-w-0">
+                            <span class="block font-bold text-slate-800 truncate">{{ $weightMeta['label'] }}</span>
+                            <span class="block text-[9px] font-semibold uppercase tracking-wide {{ ($weightMeta['group'] ?? '') === 'core' ? 'text-blue-700' : 'text-slate-400' }}">
+                                {{ ($weightMeta['group'] ?? '') === 'core' ? 'Core Field' : 'Supporting' }}
+                            </span>
+                        </div>
+                        <span class="rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-black text-blue-900 tabular-nums shrink-0">{{ $weightMeta['max'] }} pts</span>
+                    </div>
+                @endforeach
             </div>
         </div>
     </div>
@@ -90,7 +111,7 @@
 
 {{-- Filter Tabs & Search Toolbar --}}
 @php
-    $activeDropdownFilterCount = collect(['program', 'municipality', 'barangay', 'risk_level', 'sex'])
+    $activeDropdownFilterCount = collect(['program', 'year', 'project_id', 'municipality', 'barangay', 'risk_level', 'sex'])
         ->filter(fn ($k) => request()->filled($k))
         ->count();
 @endphp
@@ -132,7 +153,7 @@
                     </svg>
                     <span>Filter</span>
                 </button>
-                @if(request()->hasAny(['program', 'municipality', 'barangay', 'risk_level', 'sex', 'search', 'filter']))
+                @if(request()->hasAny(['program', 'year', 'project_id', 'municipality', 'barangay', 'risk_level', 'sex', 'search', 'filter']))
                     <a href="{{ route('duplicates.index') }}" 
                        class="rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition-colors"
                        title="Reset all filters">
@@ -143,7 +164,7 @@
         </div>
 
         {{-- Tier 2: Category Selectors (Collapsible on Mobile, Always Visible on sm+) --}}
-        <div :class="showMobileFilters ? 'grid' : 'hidden sm:grid'" class="grid-cols-1 gap-2.5 sm:grid-cols-2 {{ \App\Models\Program::isTupadOnly() ? 'lg:grid-cols-4' : 'lg:grid-cols-5' }}">
+        <div :class="showMobileFilters ? 'grid' : 'hidden sm:grid'" class="grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
             @if(!\App\Models\Program::isTupadOnly())
                 {{-- Program --}}
                 <div>
@@ -157,6 +178,33 @@
                     </select>
                 </div>
             @endif
+
+            {{-- Year --}}
+            <div>
+                <label for="duplicate_year_select" class="mb-1 block text-xs font-bold text-slate-600">Year</label>
+                <select id="duplicate_year_select" name="year" onchange="this.form.submit()"
+                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs {{ request('year') ? 'border-blue-700 bg-blue-50/50 text-blue-900 ring-1 ring-blue-700' : '' }}">
+                    <option value="">All Years</option>
+                    @foreach($availableYears as $yr)
+                        <option value="{{ $yr }}" {{ (string) request('year') === (string) $yr ? 'selected' : '' }}>{{ $yr }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            {{-- Project Implementation --}}
+            <div>
+                <label for="duplicate_project_select" class="mb-1 block text-xs font-bold text-slate-600">Project Implementation</label>
+                <select id="duplicate_project_select" name="project_id" onchange="this.form.submit()"
+                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs {{ request('project_id') ? 'border-blue-700 bg-blue-50/50 text-blue-900 ring-1 ring-blue-700' : '' }}">
+                    <option value="">All Projects</option>
+                    <option value="unassigned" {{ request('project_id') === 'unassigned' ? 'selected' : '' }}>Unassigned to Project</option>
+                    @foreach($projects as $proj)
+                        <option value="{{ $proj->id }}" {{ (string) request('project_id') === (string) $proj->id ? 'selected' : '' }}>
+                            {{ $proj->year ? $proj->year . ' — ' : '' }}{{ $proj->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
 
             {{-- Municipality --}}
             <div>
@@ -190,10 +238,10 @@
                 <select id="duplicate_risk_select" name="risk_level" onchange="this.form.submit()"
                         class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs {{ request('risk_level') ? 'border-blue-700 bg-blue-50/50 text-blue-900 ring-1 ring-blue-700' : '' }}">
                     <option value="">All Risk Levels</option>
-                    <option value="exact" {{ request('risk_level') === 'exact' ? 'selected' : '' }}>Exact (100% Match)</option>
-                    <option value="high" {{ request('risk_level') === 'high' ? 'selected' : '' }}>High Risk (85%–99%)</option>
-                    <option value="moderate" {{ request('risk_level') === 'moderate' ? 'selected' : '' }}>Moderate (70%–84%)</option>
-                    <option value="low" {{ request('risk_level') === 'low' ? 'selected' : '' }}>Low Risk (&lt; 70%)</option>
+                    <option value="exact" {{ request('risk_level') === 'exact' ? 'selected' : '' }}>Exact Duplicate (100%)</option>
+                    <option value="high" {{ request('risk_level') === 'high' ? 'selected' : '' }}>High Probability (80%–99%)</option>
+                    <option value="moderate" {{ request('risk_level') === 'moderate' ? 'selected' : '' }}>Possible Duplicate (55%–79%)</option>
+                    <option value="low" {{ request('risk_level') === 'low' ? 'selected' : '' }}>Low Match (&lt; 55%)</option>
                 </select>
             </div>
 
@@ -217,10 +265,10 @@
                 $activeQuery = array_filter(request()->query(), fn($v) => filled($v) && $v !== '');
             @endphp
 
-            {{-- 1. All Flags --}}
-            <a href="{{ route('duplicates.index', array_filter(Arr::except($activeQuery, ['filter', 'page']))) }}" 
+            {{-- 1. Current / Pending Flags --}}
+            <a href="{{ route('duplicates.index', array_filter(Arr::except($activeQuery, ['filter', 'status', 'page']))) }}" 
                class="inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs {{ $filter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100' }}">
-                <span>All Flags</span>
+                <span>Pending Flags</span>
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-black {{ $filter === 'all' ? 'bg-slate-700 text-white' : 'bg-white text-slate-700 border border-slate-200' }}">
                     {{ number_format($counts['all'] ?? 0) }}
                 </span>
@@ -254,18 +302,18 @@
             </a>
 
             {{-- 5. Resolved & Approved --}}
-            <a href="{{ route('duplicates.index', array_merge(Arr::except($activeQuery, ['page']), ['filter' => 'resolved'])) }}" 
+            <a href="{{ route('duplicates.index', array_merge(Arr::except($activeQuery, ['page', 'status']), ['filter' => 'resolved'])) }}" 
                class="inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs {{ $filter === 'resolved' ? 'bg-emerald-600 text-white' : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100' }}">
-                <span>Resolved</span>
+                <span>Resolved / Approved</span>
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-black {{ $filter === 'resolved' ? 'bg-emerald-800 text-emerald-100' : 'bg-emerald-50 text-emerald-800 border border-emerald-200' }}">
                     {{ number_format($counts['resolved'] ?? 0) }}
                 </span>
             </a>
 
-            {{-- 6. Duplicate & Removed --}}
-            <a href="{{ route('duplicates.index', array_merge(Arr::except($activeQuery, ['page']), ['filter' => 'removed'])) }}" 
+            {{-- 6. Duplicate Rejected & Archived --}}
+            <a href="{{ route('duplicates.index', array_merge(Arr::except($activeQuery, ['page', 'status']), ['filter' => 'removed'])) }}" 
                class="inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs {{ $filter === 'removed' ? 'bg-rose-600 text-white' : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100' }}">
-                <span>Removed</span>
+                <span>Rejected / Archived</span>
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-black {{ $filter === 'removed' ? 'bg-rose-800 text-rose-100' : 'bg-rose-50 text-rose-800 border border-rose-200' }}">
                     {{ number_format($counts['removed'] ?? 0) }}
                 </span>
@@ -332,10 +380,10 @@
     },
     get selectedBandLabel() {
         const labels = {
-            exact: '100% Exact Match',
-            high: '85%–99% Wrong Spelling / Human Error',
-            moderate: '70%–84% Missing Suffix / Middle Name',
-            low: '< 70% Below Threshold',
+            exact: '100% Exact Duplicate',
+            high: '80%–99% High Probability Duplicate',
+            moderate: '55%–79% Possible Duplicate',
+            low: '< 55% Low Match (Review)',
         };
         return this.selectedBand ? (labels[this.selectedBand] || this.selectedBand) : '';
     },
@@ -390,7 +438,7 @@
                 params.set('select_all_matching', '1');
                 const activeBand = this.selectedBand || '{{ request('risk_level') }}';
                 if (activeBand) params.set('risk_level', activeBand);
-                @foreach(['program', 'municipality', 'barangay', 'sex', 'filter', 'search', 'match_type'] as $fKey)
+                @foreach(['program', 'year', 'project_id', 'municipality', 'barangay', 'sex', 'filter', 'search', 'match_type'] as $fKey)
                     @if(request()->filled($fKey))
                         params.set('{{ $fKey }}', @js(request($fKey)));
                     @endif
@@ -414,21 +462,21 @@
     },
     getScoreBadgeClass(score) {
         if (score >= 100) return 'bg-rose-600 text-white';
-        if (score >= 85) return 'bg-orange-600 text-white';
-        if (score >= 70) return 'bg-amber-500 text-white';
+        if (score >= 80) return 'bg-orange-600 text-white';
+        if (score >= 55) return 'bg-amber-500 text-white';
         return 'bg-emerald-600 text-white';
     },
     getScoreTextClass(score) {
         if (score >= 100) return 'text-rose-700';
-        if (score >= 85) return 'text-orange-700';
-        if (score >= 70) return 'text-amber-700';
+        if (score >= 80) return 'text-orange-700';
+        if (score >= 55) return 'text-amber-700';
         return 'text-emerald-700';
     },
     getScoreRiskLabel(score) {
-        if (score >= 100) return 'Exact Match (100%)';
-        if (score >= 85) return 'Wrong Spelling / Human Error (' + score + '%)';
-        if (score >= 70) return 'Missing Suffix / Middle Name (' + score + '%)';
-        return 'Below Threshold (' + score + '%)';
+        if (score >= 100) return 'Exact Duplicate (100%)';
+        if (score >= 80) return 'High Probability Duplicate (' + score + '%)';
+        if (score >= 55) return 'Possible Duplicate (' + score + '%)';
+        return 'Low Match / Review (' + score + '%)';
     },
     isMatch(val1, val2) {
         if (!val1 || !val2) return false;
@@ -488,7 +536,7 @@
                         <button type="button" @click="selectBandAll('high', pageHighRiskIds)"
                                 :class="selectedBand === 'high' ? 'ring-2 ring-orange-500 bg-orange-100' : 'bg-orange-50 hover:bg-orange-100'"
                                 class="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 px-2.5 py-1 text-[11px] font-extrabold text-orange-800 transition cursor-pointer">
-                            <span>Select 85%–99%</span>
+                            <span>Select 80%–99%</span>
                             <span class="rounded-full bg-orange-600 px-1.5 py-0.5 text-[10px] text-white tabular-nums">{{ $pendingBandCounts['high'] }}</span>
                         </button>
                     @endif
@@ -497,7 +545,7 @@
                         <button type="button" @click="selectBandAll('moderate', pageModerateIds)"
                                 :class="selectedBand === 'moderate' ? 'ring-2 ring-amber-500 bg-amber-100' : 'bg-amber-50 hover:bg-amber-100'"
                                 class="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-2.5 py-1 text-[11px] font-extrabold text-amber-800 transition cursor-pointer">
-                            <span>Select 70%–84%</span>
+                            <span>Select 55%–79%</span>
                             <span class="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] text-white tabular-nums">{{ $pendingBandCounts['moderate'] }}</span>
                         </button>
                     @endif
@@ -506,7 +554,7 @@
                         <button type="button" @click="selectBandAll('low', pageLowRiskIds)"
                                 :class="selectedBand === 'low' ? 'ring-2 ring-emerald-500 bg-emerald-100' : 'bg-emerald-50 hover:bg-emerald-100'"
                                 class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800 transition cursor-pointer">
-                            <span>Select &lt; 70%</span>
+                            <span>Select &lt; 55%</span>
                             <span class="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] text-white tabular-nums">{{ $pendingBandCounts['low'] }}</span>
                         </button>
                     @endif
@@ -563,19 +611,19 @@
             if ($score >= 100) {
                 $badgeBg = 'bg-rose-600 text-white';
                 $scoreTextColor = 'text-rose-700';
-                $badgeLabel = 'Exact Match';
-            } elseif ($score >= 85) {
+                $badgeLabel = 'Exact Duplicate';
+            } elseif ($score >= 80) {
                 $badgeBg = 'bg-orange-600 text-white';
                 $scoreTextColor = 'text-orange-700';
-                $badgeLabel = 'Wrong Spelling / Human Error';
-            } elseif ($score >= 70) {
+                $badgeLabel = 'High Probability Duplicate';
+            } elseif ($score >= 55) {
                 $badgeBg = 'bg-amber-500 text-white';
                 $scoreTextColor = 'text-amber-700';
-                $badgeLabel = 'Missing Suffix / Middle Name';
+                $badgeLabel = 'Possible Duplicate';
             } else {
                 $badgeBg = 'bg-emerald-600 text-white';
                 $scoreTextColor = 'text-emerald-700';
-                $badgeLabel = 'Below Threshold';
+                $badgeLabel = 'Low Match (Review)';
             }
 
             $isTupadOnly = \App\Models\Program::isTupadOnly();
@@ -604,10 +652,12 @@
 
         @php
             $statusDisplay = match ($flag->status) {
-                'resolved_not_duplicate', 'overridden' => 'Yes — Approved',
-                'resolved_duplicate' => 'No — Rejected / Removed',
+                'resolved_not_duplicate', 'overridden', 'resolved' => 'Approved — Active in Beneficiaries',
+                'resolved_duplicate' => 'Rejected — Sent to Archives',
                 default => ucfirst(str_replace('_', ' ', $flag->status)),
             };
+            $scoreBreakdown = $flag->getScoreBreakdown();
+            $earnedAreas = collect($scoreBreakdown)->filter(fn ($area) => $area['matched']);
         @endphp
 
         <div x-data="{ expanded: false }"
@@ -631,17 +681,31 @@
                         {{ $flag->match_score }}%
                     </div>
 
-                    {{-- Comparison Names --}}
-                    <div class="flex flex-wrap items-center gap-2 min-w-0">
-                        <h4 class="font-semibold text-slate-900 text-sm">
-                            {{ $flag->beneficiary?->full_name ?? ($flag->matched_fields['rejected_applicant_name'] ?? 'Candidate') }}
-                        </h4>
-                        <span class="inline-flex items-center justify-center h-5 w-5 rounded-full bg-slate-100 text-slate-500 text-xs shrink-0" title="Compared against">
-                            ⇄
-                        </span>
-                        <h4 class="font-semibold text-slate-900 text-sm">
-                            {{ $flag->matchedBeneficiary?->full_name }}
-                        </h4>
+                    {{-- Comparison Names + Compact Matched Points Summary --}}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h4 class="font-semibold text-slate-900 text-sm">
+                                {{ $flag->beneficiary?->full_name ?? ($flag->matched_fields['rejected_applicant_name'] ?? 'Candidate') }}
+                            </h4>
+                            <span class="inline-flex items-center justify-center h-5 w-5 rounded-full bg-slate-100 text-slate-500 text-xs shrink-0" title="Compared against">
+                                ⇄
+                            </span>
+                            <h4 class="font-semibold text-slate-900 text-sm">
+                                {{ $flag->matchedBeneficiary?->full_name }}
+                            </h4>
+                        </div>
+                        @if($earnedAreas->isNotEmpty())
+                            <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                                <span class="text-[10px] font-bold uppercase tracking-wide text-slate-400 mr-0.5">Points:</span>
+                                @foreach($earnedAreas as $area)
+                                    <span class="inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-1.5 py-0.5 text-[10px] font-bold text-blue-900 tabular-nums"
+                                          title="{{ $area['reason'] }} ({{ $area['points'] }}/{{ $area['max'] }} pts)">
+                                        <span>{{ $area['label'] }}</span>
+                                        <span class="font-black text-blue-700">+{{ $area['points'] }}</span>
+                                    </span>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                 </div>
 
@@ -656,9 +720,15 @@
                     </button>
 
                     @if(!$flag->beneficiary)
-                        <span class="rounded-xl bg-rose-100 border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-900">
-                            Candidate Removed
-                        </span>
+                        <a href="{{ route('beneficiaries.archived') }}"
+                           class="rounded-xl bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 transition">
+                            Archived Record &rarr;
+                        </a>
+                    @elseif($flag->status !== 'pending')
+                        <a href="{{ route('beneficiaries.show', $flag->beneficiary) }}"
+                           class="rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 transition">
+                            View Beneficiary &rarr;
+                        </a>
                     @endif
 
                     @if($flag->status === 'pending')
@@ -667,7 +737,7 @@
                             <span>Resolve</span>
                         </button>
                     @else
-                        <span class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                        <span class="rounded-xl border px-2.5 py-1 text-[11px] font-semibold {{ $flag->status === 'resolved_duplicate' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800' }}">
                             {{ $statusDisplay }}
                         </span>
                     @endif
@@ -775,69 +845,118 @@
                 </div>
             </div>
 
-            {{-- Detection Details Breakdown --}}
-            @if(!empty($flag->matched_fields))
+            {{-- Per-Area Weighted Score Breakdown --}}
+            @php
+                $coreMatchedCount = collect($scoreBreakdown)->filter(fn ($a) => ($a['group'] ?? '') === 'core' && $a['matched'])->count();
+            @endphp
+            <div class="mt-4 rounded-xl border border-blue-200/80 bg-blue-50/30 p-3.5">
+                <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-black text-blue-950 uppercase tracking-wider text-[10px]">Scoring Breakdown by Field Area</p>
+                        <span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-100/70 px-2 py-0.5 text-[10px] font-extrabold text-blue-900 tabular-nums">
+                            Core Identity Matched: {{ $coreMatchedCount }} / 4
+                        </span>
+                    </div>
+                    <span class="inline-flex items-center gap-1 rounded-lg bg-white border border-blue-200 px-2.5 py-0.5 text-[11px] font-extrabold text-blue-950 tabular-nums">
+                        Total: {{ collect($scoreBreakdown)->sum('points') }} / 100 pts ({{ $flag->match_score }}%)
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach($scoreBreakdown as $area)
+                        @php
+                            $areaStatus = $area['status'] ?? ($area['matched'] ? 'exact' : 'different');
+                            $cardBorder = match ($areaStatus) {
+                                'exact' => 'border-emerald-200 bg-white',
+                                'partial' => 'border-amber-200 bg-amber-50/40',
+                                'missing' => 'border-slate-200/80 bg-slate-50/60',
+                                default => 'border-rose-100 bg-white/70',
+                            };
+                            $reasonColor = match ($areaStatus) {
+                                'exact' => 'text-emerald-800 font-medium',
+                                'partial' => 'text-amber-800 font-medium',
+                                'missing' => 'text-slate-400 italic',
+                                default => 'text-rose-600/80',
+                            };
+                            $ptsBadge = match ($areaStatus) {
+                                'exact' => 'bg-emerald-100 text-emerald-900 border border-emerald-200',
+                                'partial' => 'bg-amber-100 text-amber-900 border border-amber-200',
+                                default => 'bg-slate-100 text-slate-400 border border-slate-200',
+                            };
+                        @endphp
+                        <div class="flex items-start justify-between gap-2 rounded-lg border px-3 py-2 {{ $cardBorder }}">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <p class="text-xs font-extrabold {{ $area['matched'] ? 'text-slate-900' : 'text-slate-600' }}">
+                                        {{ $area['label'] }}
+                                    </p>
+                                    @if(($area['group'] ?? '') === 'core')
+                                        <span class="rounded bg-blue-50 px-1 py-0.2 text-[9px] font-bold uppercase text-blue-700 border border-blue-100">Core</span>
+                                    @endif
+                                </div>
+                                <p class="text-[11px] leading-snug {{ $reasonColor }}">
+                                    {{ $area['reason'] }}
+                                </p>
+                            </div>
+                            <span class="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-black tabular-nums {{ $ptsBadge }}">
+                                {{ $area['points'] }}/{{ $area['max'] }}
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            {{-- Policy & Verification Alerts / Household Insights (Color-Coded Icon Banners) --}}
+            @php
+                $verificationAlerts = $flag->getVerificationAlerts($scoreBreakdown);
+            @endphp
+            @if(!empty($verificationAlerts))
                 <div class="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 space-y-2">
-                    <p class="font-black text-slate-800 uppercase tracking-wider text-[10px]">{{ $isHousehold ? 'Household & Address Verification Insights:' : 'Detection & Audit Insights Breakdown:' }}</p>
-                    <div class="space-y-1.5">
-                        @foreach($flag->matched_fields as $key => $detail)
-                            @continue($key === 'score_breakdown' || ! is_string($detail))
-                            @if($key === 'cross_program')
-                                @foreach(explode(' | ', $detail) as $conflict)
-                                    <div class="flex items-start gap-2.5 rounded-lg bg-red-50/80 border border-red-200/80 p-2.5 text-xs text-red-950 font-semibold">
-                                        <svg class="h-4 w-4 shrink-0 text-red-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
-                                        <span>{{ $conflict }}</span>
-                                    </div>
-                                @endforeach
-                            @elseif($key === 'purok_insight')
-                                <div class="flex items-start gap-2.5 rounded-lg bg-blue-50/80 border border-blue-200/80 p-2.5 text-xs text-blue-950 font-semibold">
-                                    <svg class="h-4 w-4 shrink-0 text-blue-700 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                    <span>{{ $detail }}</span>
-                                </div>
-                            @elseif($key === 'same_program')
-                                <div class="flex items-start gap-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 p-2.5 text-xs text-amber-950 font-semibold">
-                                    <svg class="h-4 w-4 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                    <span>{{ $detail }}</span>
-                                </div>
-                            @elseif($key === 'household_surname')
-                                {{-- Surname / Family Match Icon --}}
-                                <div class="flex items-start gap-2.5 rounded-lg bg-indigo-50/80 border border-indigo-200/80 p-2.5 text-xs text-indigo-950 font-semibold">
-                                    <svg class="h-4 w-4 shrink-0 text-indigo-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <p class="font-black text-slate-800 uppercase tracking-wider text-[10px]">
+                        {{ $isHousehold ? 'Household & Address Verification Insights:' : 'Policy & Verification Alerts:' }}
+                    </p>
+                    <div class="space-y-2">
+                        @foreach($verificationAlerts as $alert)
+                            @php
+                                $toneClasses = match ($alert['tone']) {
+                                    'indigo' => 'bg-indigo-50/80 border-indigo-200/80 text-indigo-950 font-semibold',
+                                    'amber' => 'bg-amber-50/80 border-amber-200/80 text-amber-950 font-semibold',
+                                    'blue' => 'bg-blue-50/80 border-blue-200/80 text-blue-950 font-semibold',
+                                    'red' => 'bg-red-50/80 border-red-200/80 text-red-950 font-semibold',
+                                    default => 'bg-rose-50/80 border-rose-200/80 text-rose-950 font-bold',
+                                };
+                                $iconColor = match ($alert['tone']) {
+                                    'indigo' => 'text-indigo-600',
+                                    'amber' => 'text-amber-600',
+                                    'blue' => 'text-blue-600',
+                                    'red' => 'text-red-600',
+                                    default => 'text-rose-600',
+                                };
+                            @endphp
+                            <div class="flex items-start gap-2.5 rounded-lg border p-2.5 text-xs {{ $toneClasses }}">
+                                @if($alert['icon'] === 'users')
+                                    <svg class="h-4 w-4 shrink-0 mt-0.5 {{ $iconColor }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
                                     </svg>
-                                    <span>{{ $detail }}</span>
-                                </div>
-                            @elseif($key === 'household_program')
-                                {{-- Program / Cycle Year Icon --}}
-                                <div class="flex items-start gap-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 p-2.5 text-xs text-amber-950 font-semibold">
-                                    <svg class="h-4 w-4 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                @elseif($alert['icon'] === 'calendar')
+                                    <svg class="h-4 w-4 shrink-0 mt-0.5 {{ $iconColor }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
                                     </svg>
-                                    <span>{{ $detail }}</span>
-                                </div>
-                            @elseif($key === 'household_address')
-                                {{-- Address / Location Icon --}}
-                                <div class="flex items-start gap-2.5 rounded-lg bg-blue-50/80 border border-blue-200/80 p-2.5 text-xs text-blue-950 font-semibold">
-                                    <svg class="h-4 w-4 shrink-0 text-blue-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                @elseif($alert['icon'] === 'map_pin')
+                                    <svg class="h-4 w-4 shrink-0 mt-0.5 {{ $iconColor }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
                                     </svg>
-                                    <span>{{ $flag->getHouseholdAddressDetail() }}</span>
-                                </div>
-                            @elseif($key === 'household_action')
-                                {{-- Verification Needed / Action Required Icon --}}
-                                <div class="flex items-start gap-2.5 rounded-lg bg-rose-50/80 border border-rose-200/80 p-2.5 text-xs text-rose-950 font-bold">
-                                    <svg class="h-4 w-4 shrink-0 text-rose-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                @elseif($alert['icon'] === 'alert')
+                                    <svg class="h-4 w-4 shrink-0 mt-0.5 {{ $iconColor }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+                                    </svg>
+                                @else
+                                    <svg class="h-4 w-4 shrink-0 mt-0.5 {{ $iconColor }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
                                     </svg>
-                                    <span>{{ $detail }}</span>
-                                </div>
-                            @else
-                                <div class="flex items-center gap-2 rounded-lg bg-white border border-slate-200 p-2 text-slate-800">
-                                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0"></span>
-                                    <span>{{ $detail }}</span>
-                                </div>
-                            @endif
+                                @endif
+                                <span>{{ $alert['text'] }}</span>
+                            </div>
                         @endforeach
                     </div>
                 </div>
@@ -913,14 +1032,15 @@
                     <table class="w-full text-left text-xs border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200 bg-slate-100/80 text-[11px] font-black uppercase text-slate-700">
-                                <th class="w-1/4 px-4 py-3 border-r border-slate-200">Data Field</th>
-                                <th class="w-3/8 px-4 py-3 border-r border-slate-200 bg-blue-50/40 text-blue-950">
+                                <th class="w-1/5 px-4 py-3 border-r border-slate-200">Data Field</th>
+                                <th class="w-28 px-3 py-3 border-r border-slate-200 text-center">Points</th>
+                                <th class="px-4 py-3 border-r border-slate-200 bg-blue-50/40 text-blue-950">
                                     <div class="flex items-center justify-between">
                                         <span>Left: Existing Master Record</span>
                                         <span class="rounded bg-blue-700 px-1.5 py-0.5 text-[9px] font-black text-white">MASTER</span>
                                     </div>
                                 </th>
-                                <th class="w-3/8 px-4 py-3 bg-amber-50/40 text-amber-950">
+                                <th class="px-4 py-3 bg-amber-50/40 text-amber-950">
                                     <div class="flex items-center justify-between">
                                         <span>Right: Newly Uploaded / Candidate</span>
                                         <span class="rounded bg-amber-600 px-1.5 py-0.5 text-[9px] font-black text-white">INCOMING</span>
@@ -932,6 +1052,7 @@
                             {{-- DOLE Project / Program --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-3 font-extrabold text-slate-900 bg-slate-50/50 border-r border-slate-200">{{ \App\Models\Program::isTupadOnly() ? 'TUPAD Project / Batch' : 'DOLE Program(s)' }}</td>
+                                <td class="px-3 py-3 border-r border-slate-200 text-center text-[11px] text-slate-400">—</td>
                                 <td class="px-4 py-3 border-r border-slate-200"
                                     :class="isMatch(formatPrograms(activeFlag?.matched_beneficiary), formatPrograms(activeFlag?.beneficiary)) && formatPrograms(activeFlag?.matched_beneficiary) !== '—' ? 'bg-emerald-50 text-emerald-950 font-extrabold' : 'bg-blue-50/40 text-blue-950 font-extrabold'">
                                     <span x-text="formatPrograms(activeFlag?.matched_beneficiary)"></span>
@@ -945,6 +1066,7 @@
                             {{-- Full Name --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-3 font-extrabold text-slate-900 bg-slate-50/50 border-r border-slate-200">Full Name</td>
+                                <td class="px-3 py-3 border-r border-slate-200 text-center text-[11px] text-slate-400">—</td>
                                 <td class="px-4 py-3 border-r border-slate-200"
                                     :class="isMatch(activeFlag?.matched_beneficiary?.full_name, (activeFlag?.beneficiary?.full_name || activeFlag?.matched_fields?.rejected_applicant_name)) ? 'bg-emerald-50 text-emerald-950 font-black' : 'bg-amber-50 text-amber-950 font-black'">
                                     <span x-text="activeFlag?.matched_beneficiary?.full_name || '—'"></span>
@@ -955,9 +1077,14 @@
                                 </td>
                             </tr>
 
-                            {{-- First Name --}}
+                            {{-- First Name (max 10 pts) --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-2.5 font-extrabold text-slate-800 bg-slate-50/50 border-r border-slate-200">First Name</td>
+                                <td class="px-3 py-2.5 border-r border-slate-200 text-center tabular-nums">
+                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-black"
+                                          :class="(activeFlag?.score_breakdown_full?.first_name?.points || 0) > 0 ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' : 'bg-slate-100 text-slate-400'"
+                                          x-text="(activeFlag?.score_breakdown_full?.first_name?.points ?? 0) + '/10'"></span>
+                                </td>
                                 <td class="px-4 py-2.5 border-r border-slate-200"
                                     :class="isMatch(activeFlag?.matched_beneficiary?.first_name, activeFlag?.beneficiary?.first_name) ? 'bg-emerald-50/60 text-emerald-900' : 'text-slate-800'">
                                     <span x-text="activeFlag?.matched_beneficiary?.first_name || '—'"></span>
@@ -968,9 +1095,32 @@
                                 </td>
                             </tr>
 
-                            {{-- Last Name --}}
+                            {{-- Middle Name (max 20 pts) --}}
+                            <tr class="transition hover:bg-slate-50">
+                                <td class="px-4 py-2.5 font-extrabold text-slate-800 bg-slate-50/50 border-r border-slate-200">Middle Name</td>
+                                <td class="px-3 py-2.5 border-r border-slate-200 text-center tabular-nums">
+                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-black"
+                                          :class="(activeFlag?.score_breakdown_full?.middle_name?.points || 0) > 0 ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' : 'bg-slate-100 text-slate-400'"
+                                          x-text="(activeFlag?.score_breakdown_full?.middle_name?.points ?? 0) + '/20'"></span>
+                                </td>
+                                <td class="px-4 py-2.5 border-r border-slate-200"
+                                    :class="isMatch(activeFlag?.matched_beneficiary?.middle_name, activeFlag?.beneficiary?.middle_name) ? 'bg-emerald-50/60 text-emerald-900' : 'text-slate-800'">
+                                    <span x-text="activeFlag?.matched_beneficiary?.middle_name || '—'"></span>
+                                </td>
+                                <td class="px-4 py-2.5"
+                                    :class="isMatch(activeFlag?.matched_beneficiary?.middle_name, activeFlag?.beneficiary?.middle_name) ? 'bg-emerald-50/60 text-emerald-900' : 'text-slate-800'">
+                                    <span x-text="activeFlag?.beneficiary?.middle_name || '—'"></span>
+                                </td>
+                            </tr>
+
+                            {{-- Last Name (max 20 pts) --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-2.5 font-extrabold text-slate-800 bg-slate-50/50 border-r border-slate-200">Last Name / Surname</td>
+                                <td class="px-3 py-2.5 border-r border-slate-200 text-center tabular-nums">
+                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-black"
+                                          :class="(activeFlag?.score_breakdown_full?.last_name?.points || 0) > 0 ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' : 'bg-slate-100 text-slate-400'"
+                                          x-text="(activeFlag?.score_breakdown_full?.last_name?.points ?? 0) + '/20'"></span>
+                                </td>
                                 <td class="px-4 py-2.5 border-r border-slate-200"
                                     :class="isMatch(activeFlag?.matched_beneficiary?.last_name, activeFlag?.beneficiary?.last_name) ? 'bg-emerald-50/60 text-emerald-900' : 'text-slate-800'">
                                     <span x-text="activeFlag?.matched_beneficiary?.last_name || '—'"></span>
@@ -981,9 +1131,14 @@
                                 </td>
                             </tr>
 
-                            {{-- Date of Birth & Age --}}
+                            {{-- Date of Birth & Age (max 20 pts) --}}
                             <tr class="transition hover:bg-slate-50">
-                                <td class="px-4 py-3 font-extrabold text-slate-900 bg-slate-50/50 border-r border-slate-200">Date of Birth & Age</td>
+                                <td class="px-4 py-3 font-extrabold text-slate-900 bg-slate-50/50 border-r border-slate-200">Date of Birth (B-Day)</td>
+                                <td class="px-3 py-3 border-r border-slate-200 text-center tabular-nums">
+                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-black"
+                                          :class="(activeFlag?.score_breakdown_full?.dob?.points || 0) > 0 ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' : 'bg-slate-100 text-slate-400'"
+                                          x-text="(activeFlag?.score_breakdown_full?.dob?.points ?? 0) + '/20'"></span>
+                                </td>
                                 <td class="px-4 py-3 border-r border-slate-200"
                                     :class="isMatch(activeFlag?.matched_beneficiary?.date_of_birth, (activeFlag?.beneficiary?.date_of_birth || activeFlag?.matched_fields?.rejected_applicant_dob)) ? 'bg-emerald-50 text-emerald-950 font-bold' : 'bg-amber-50 text-amber-950 font-bold'">
                                     <span x-text="activeFlag?.matched_beneficiary?.date_of_birth ? activeFlag?.matched_beneficiary?.date_of_birth.substring(0, 10) : '—'"></span>
@@ -999,6 +1154,7 @@
                             {{-- Sex & Civil Status --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-2.5 font-extrabold text-slate-800 bg-slate-50/50 border-r border-slate-200">Sex / Civil Status</td>
+                                <td class="px-3 py-2.5 border-r border-slate-200 text-center text-[11px] text-slate-400">—</td>
                                 <td class="px-4 py-2.5 border-r border-slate-200">
                                     <span x-text="(activeFlag?.matched_beneficiary?.sex || '—') + ' / ' + (activeFlag?.matched_beneficiary?.civil_status || '—')"></span>
                                 </td>
@@ -1010,6 +1166,11 @@
                             {{-- House Number & Address --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-3 font-extrabold text-slate-900 bg-slate-50/50 border-r border-slate-200">House Number / Address</td>
+                                <td class="px-3 py-3 border-r border-slate-200 text-center tabular-nums" rowspan="2">
+                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-black"
+                                          :class="(activeFlag?.score_breakdown_full?.address?.points || 0) > 0 ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' : 'bg-slate-100 text-slate-400'"
+                                          x-text="(activeFlag?.score_breakdown_full?.address?.points ?? 0) + '/10'"></span>
+                                </td>
                                 <td class="px-4 py-3 border-r border-slate-200"
                                     :class="isMissing(activeFlag?.matched_beneficiary?.address) ? 'bg-rose-50 text-rose-800' : (isMatch(activeFlag?.matched_beneficiary?.address, (activeFlag?.beneficiary?.address || activeFlag?.matched_fields?.rejected_applicant_address)) ? 'bg-emerald-50 text-emerald-900 font-bold' : 'text-slate-900 font-bold')">
                                     <span x-text="activeFlag?.matched_beneficiary?.address || '— (Incomplete / Missing House No.)'"></span>
@@ -1033,9 +1194,14 @@
                                 </td>
                             </tr>
 
-                            {{-- Government ID --}}
+                            {{-- Government ID (max 20 pts) --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-3 font-extrabold text-slate-900 bg-slate-50/50 border-r border-slate-200">Government ID Number</td>
+                                <td class="px-3 py-3 border-r border-slate-200 text-center tabular-nums">
+                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-black"
+                                          :class="(activeFlag?.score_breakdown_full?.gov_id?.points || 0) > 0 ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' : 'bg-slate-100 text-slate-400'"
+                                          x-text="(activeFlag?.score_breakdown_full?.gov_id?.points ?? 0) + '/20'"></span>
+                                </td>
                                 <td class="px-4 py-3 border-r border-slate-200"
                                     :class="isMatch(activeFlag?.matched_beneficiary?.government_id_number, (activeFlag?.beneficiary?.government_id_number || activeFlag?.matched_fields?.rejected_applicant_gov_id)) ? 'bg-emerald-50 text-emerald-950 font-bold' : (isMissing(activeFlag?.matched_beneficiary?.government_id_number) ? 'bg-rose-50 text-rose-800' : 'text-slate-800')">
                                     <span x-text="(activeFlag?.matched_beneficiary?.government_id_type || 'ID') + ': ' + (activeFlag?.matched_beneficiary?.government_id_number || '— (Missing)')"></span>
@@ -1049,11 +1215,25 @@
                             {{-- Contact Number --}}
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-4 py-2.5 font-extrabold text-slate-800 bg-slate-50/50 border-r border-slate-200">Contact Number</td>
+                                <td class="px-3 py-2.5 border-r border-slate-200 text-center text-[11px] text-slate-400">—</td>
                                 <td class="px-4 py-2.5 border-r border-slate-200">
                                     <span x-text="activeFlag?.matched_beneficiary?.contact_number || '—'"></span>
                                 </td>
                                 <td class="px-4 py-2.5">
                                     <span x-text="activeFlag?.beneficiary?.contact_number || '—'"></span>
+                                </td>
+                            </tr>
+
+                            {{-- Total Score Summary Row --}}
+                            <tr class="bg-blue-50/60 border-t-2 border-blue-200">
+                                <td class="px-4 py-3 font-black text-blue-950 border-r border-slate-200 uppercase text-[11px]">Total Duplicate Score</td>
+                                <td class="px-3 py-3 border-r border-slate-200 text-center tabular-nums">
+                                    <span class="inline-flex rounded-lg px-2.5 py-0.5 text-xs font-black"
+                                          :class="getScoreBadgeClass(activeFlag?.match_score)"
+                                          x-text="(activeFlag?.match_score ?? 0) + '/100'"></span>
+                                </td>
+                                <td colspan="2" class="px-4 py-3 text-[11px] font-bold text-blue-950">
+                                    First Name (10) + Middle Name (20) + Last Name (20) + B-Day (20) + Address (10) + Gov ID (20) = 100 pts
                                 </td>
                             </tr>
                         </tbody>
@@ -1253,7 +1433,7 @@
                 </template>
 
                 {{-- Preserve active filter parameters so select_all_matching scopes identically --}}
-                @foreach(['program', 'municipality', 'barangay', 'sex', 'filter', 'search', 'match_type'] as $filterKey)
+                @foreach(['program', 'year', 'project_id', 'municipality', 'barangay', 'sex', 'filter', 'search', 'match_type'] as $filterKey)
                     @if(request()->filled($filterKey))
                         <input type="hidden" name="{{ $filterKey }}" value="{{ request($filterKey) }}">
                     @endif

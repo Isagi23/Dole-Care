@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\Beneficiary;
 use App\Models\BeneficiaryProgram;
 use App\Models\DuplicateFlag;
+use App\Models\Program;
+use App\Models\Project;
 use App\Services\DuplicateDetectionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -44,34 +46,55 @@ class DuplicateController extends Controller
             ->sort()
             ->values();
 
+        $enabledProgramIds = Program::enabled()->pluck('id');
+        $projects = Project::query()
+            ->whereIn('program_id', $enabledProgramIds)
+            ->orderByDesc('year')
+            ->orderBy('name')
+            ->get(['id', 'name', 'year']);
+
+        $availableYears = BeneficiaryProgram::query()
+            ->whereNotNull('availment_year')
+            ->distinct()
+            ->pluck('availment_year')
+            ->merge(Project::query()->whereNotNull('year')->distinct()->pluck('year'))
+            ->map(fn ($y) => (int) $y)
+            ->filter(fn (int $y) => $y > 0)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
         $baseCountQuery = DuplicateFlag::activeRecords();
         $query = DuplicateFlag::activeRecords()->with([
             'beneficiary.beneficiaryPrograms.program',
-            'beneficiary.beneficiaryPrograms.project:id,name',
+            'beneficiary.beneficiaryPrograms.project:id,name,year',
             'matchedBeneficiary.beneficiaryPrograms.program',
-            'matchedBeneficiary.beneficiaryPrograms.project:id,name',
+            'matchedBeneficiary.beneficiaryPrograms.project:id,name,year',
             'reviewer',
         ]);
 
         $this->applySharedFilters($baseCountQuery, $request);
         $this->applySharedFilters($query, $request);
 
-        // Distinct flag counts dynamically updated by active filters
+        // Distinct flag counts dynamically updated by active filters.
+        // Active triage queues (Pending / First Name / Surname / Address) count ONLY pending flags
+        // so approved or rejected flags immediately move out into Resolved or Rejected/Archived.
+        $pendingCountBase = (clone $baseCountQuery)->where('status', 'pending');
         $counts = [
-            'all' => (clone $baseCountQuery)->count(),
-            'first_name' => (clone $baseCountQuery)->where(function ($q) {
+            'all' => (clone $pendingCountBase)->count(),
+            'first_name' => (clone $pendingCountBase)->where(function ($q) {
                 $q->where('match_type', 'first_name')
                     ->orWhere('matched_fields', 'like', '%first_name%')
                     ->orWhere('matched_fields', 'like', '%First Name%');
             })->count(),
-            'surname' => (clone $baseCountQuery)->where(function ($q) {
+            'surname' => (clone $pendingCountBase)->where(function ($q) {
                 $q->whereIn('match_type', ['surname', 'last_name'])
                     ->orWhere('matched_fields', 'like', '%last_name%')
                     ->orWhere('matched_fields', 'like', '%surname%')
                     ->orWhere('matched_fields', 'like', '%Surname%')
                     ->orWhere('matched_fields', 'like', '%Last Name%');
             })->count(),
-            'address' => (clone $baseCountQuery)->where(function ($q) {
+            'address' => (clone $pendingCountBase)->where(function ($q) {
                 $q->where('household_match_flag', true)
                     ->orWhereIn('match_type', ['address', 'household'])
                     ->orWhere('matched_fields', 'like', '%address%')
@@ -90,9 +113,9 @@ class DuplicateController extends Controller
         $pendingMatchingCount = (clone $pendingBaseQuery)->count();
         $pendingBandCounts = [
             'exact' => (clone $pendingBaseQuery)->where('match_score', '>=', 100)->count(),
-            'high' => (clone $pendingBaseQuery)->whereBetween('match_score', [85, 99])->count(),
-            'moderate' => (clone $pendingBaseQuery)->whereBetween('match_score', [70, 84])->count(),
-            'low' => (clone $pendingBaseQuery)->where('match_score', '<', 70)->count(),
+            'high' => (clone $pendingBaseQuery)->whereBetween('match_score', [80, 99])->count(),
+            'moderate' => (clone $pendingBaseQuery)->whereBetween('match_score', [55, 79])->count(),
+            'low' => (clone $pendingBaseQuery)->where('match_score', '<', 55)->count(),
         ];
 
         if (! in_array($filter, ['first_name', 'surname', 'address', 'resolved', 'removed'], true) && ! $request->filled('status')) {
@@ -110,7 +133,7 @@ class DuplicateController extends Controller
             ->all();
 
         $pageLowRiskIds = $flags->getCollection()
-            ->filter(fn ($f) => $f->status === 'pending' && (int) $f->match_score < 70)
+            ->filter(fn ($f) => $f->status === 'pending' && (int) $f->match_score < 55)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->values()
@@ -124,14 +147,14 @@ class DuplicateController extends Controller
             ->all();
 
         $pageHighRiskIds = $flags->getCollection()
-            ->filter(fn ($f) => $f->status === 'pending' && (int) $f->match_score >= 85 && (int) $f->match_score < 100)
+            ->filter(fn ($f) => $f->status === 'pending' && (int) $f->match_score >= 80 && (int) $f->match_score < 100)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->values()
             ->all();
 
         $pageModerateIds = $flags->getCollection()
-            ->filter(fn ($f) => $f->status === 'pending' && (int) $f->match_score >= 70 && (int) $f->match_score < 85)
+            ->filter(fn ($f) => $f->status === 'pending' && (int) $f->match_score >= 55 && (int) $f->match_score < 80)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->values()
@@ -143,6 +166,8 @@ class DuplicateController extends Controller
             'filter',
             'municipalities',
             'barangays',
+            'projects',
+            'availableYears',
             'pendingMatchingCount',
             'pendingBandCounts',
             'pagePendingIds',
@@ -167,10 +192,10 @@ class DuplicateController extends Controller
         $this->applyResolution($flag, $decision, $remarks);
 
         if ($decision === 'resolved_duplicate') {
-            return redirect()->route('duplicates.index')->with('success', "No — Duplicate applicant {$candidateName} rejected and removed from registered beneficiaries.");
+            return redirect()->route('duplicates.index')->with('success', "No — Duplicate applicant {$candidateName} rejected, recorded in Rejected / Archived, and moved to Archives.");
         }
 
-        return redirect()->route('duplicates.index')->with('success', "Yes — {$candidateName} approved and kept in the masterlist.");
+        return redirect()->route('duplicates.index')->with('success', "Yes — {$candidateName} approved, kept in Beneficiaries Masterlist, and logged in Resolved / Approved.");
     }
 
     /**
@@ -370,12 +395,50 @@ class DuplicateController extends Controller
 
         if ($programUpper) {
             $query->where(function ($sub) use ($programUpper) {
-                $sub->whereHas('beneficiary.beneficiaryPrograms.program', function ($pq) use ($programUpper) {
-                    $pq->where('code', $programUpper);
+                $sub->whereHas('beneficiary', function ($bq) use ($programUpper) {
+                    $bq->withTrashed()->whereHas('beneficiaryPrograms.program', function ($pq) use ($programUpper) {
+                        $pq->where('code', $programUpper);
+                    });
                 })->orWhereHas('matchedBeneficiary.beneficiaryPrograms.program', function ($mq) use ($programUpper) {
                     $mq->where('code', $programUpper);
                 });
             });
+        }
+
+        if ($year = trim((string) $request->input('year'))) {
+            if (ctype_digit($year)) {
+                $yearInt = (int) $year;
+                $query->where(function ($sub) use ($yearInt) {
+                    $sub->whereHas('beneficiary', function ($bq) use ($yearInt) {
+                        $bq->withTrashed()->whereHas('beneficiaryPrograms', function ($bpq) use ($yearInt) {
+                            $bpq->where('availment_year', $yearInt)
+                                ->orWhereHas('project', fn ($pq) => $pq->where('year', $yearInt));
+                        });
+                    })->orWhereHas('matchedBeneficiary.beneficiaryPrograms', function ($mpq) use ($yearInt) {
+                        $mpq->where('availment_year', $yearInt)
+                            ->orWhereHas('project', fn ($pq) => $pq->where('year', $yearInt));
+                    });
+                });
+            }
+        }
+
+        if ($projectId = trim((string) $request->input('project_id'))) {
+            if ($projectId === 'unassigned') {
+                $query->where(function ($sub) {
+                    $sub->whereHas('beneficiary', function ($bq) {
+                        $bq->withTrashed()->whereDoesntHave('beneficiaryPrograms', fn ($bpq) => $bpq->whereNotNull('project_id'));
+                    })->orWhereHas('matchedBeneficiary', function ($mq) {
+                        $mq->whereDoesntHave('beneficiaryPrograms', fn ($bpq) => $bpq->whereNotNull('project_id'));
+                    });
+                });
+            } elseif (ctype_digit($projectId)) {
+                $projectInt = (int) $projectId;
+                $query->where(function ($sub) use ($projectInt) {
+                    $sub->whereHas('beneficiary', function ($bq) use ($projectInt) {
+                        $bq->withTrashed()->whereHas('beneficiaryPrograms', fn ($bpq) => $bpq->where('project_id', $projectInt));
+                    })->orWhereHas('matchedBeneficiary.beneficiaryPrograms', fn ($mpq) => $mpq->where('project_id', $projectInt));
+                });
+            }
         }
 
         if ($municipality = trim((string) $request->input('municipality'))) {
@@ -418,11 +481,11 @@ class DuplicateController extends Controller
             if ($riskLevel === 'exact' || $riskLevel === 'exact_match') {
                 $query->where('match_score', '>=', 100);
             } elseif ($riskLevel === 'high' || $riskLevel === 'high_risk') {
-                $query->whereBetween('match_score', [85, 99]);
+                $query->whereBetween('match_score', [80, 99]);
             } elseif ($riskLevel === 'moderate' || $riskLevel === 'moderate_risk') {
-                $query->whereBetween('match_score', [70, 84]);
+                $query->whereBetween('match_score', [55, 79]);
             } elseif ($riskLevel === 'low' || $riskLevel === 'low_risk') {
-                $query->where('match_score', '<', 70);
+                $query->where('match_score', '<', 55);
             }
         }
     }
@@ -457,13 +520,13 @@ class DuplicateController extends Controller
     protected function applyTabAndSearchFilters(Builder $query, Request $request, string $filter): void
     {
         if ($filter === 'first_name') {
-            $query->where(function ($q) {
+            $query->where('status', 'pending')->where(function ($q) {
                 $q->where('match_type', 'first_name')
                     ->orWhere('matched_fields', 'like', '%first_name%')
                     ->orWhere('matched_fields', 'like', '%First Name%');
             });
         } elseif ($filter === 'surname') {
-            $query->where(function ($q) {
+            $query->where('status', 'pending')->where(function ($q) {
                 $q->whereIn('match_type', ['surname', 'last_name'])
                     ->orWhere('matched_fields', 'like', '%last_name%')
                     ->orWhere('matched_fields', 'like', '%surname%')
@@ -471,7 +534,7 @@ class DuplicateController extends Controller
                     ->orWhere('matched_fields', 'like', '%Last Name%');
             });
         } elseif ($filter === 'address') {
-            $query->where(function ($q) {
+            $query->where('status', 'pending')->where(function ($q) {
                 $q->where('household_match_flag', true)
                     ->orWhereIn('match_type', ['address', 'household'])
                     ->orWhere('matched_fields', 'like', '%address%')
@@ -482,9 +545,15 @@ class DuplicateController extends Controller
             $query->whereIn('status', ['resolved', 'resolved_not_duplicate', 'overridden']);
         } elseif ($filter === 'removed') {
             $query->where('status', 'resolved_duplicate');
-        } elseif ($status = $request->input('filter_status', $request->input('status'))) {
-            if (! in_array($status, ['all', 'resolved_duplicate', 'resolved_not_duplicate', 'overridden'], true)) {
+        } else {
+            $status = $request->input('filter_status', $request->input('status'));
+            if ($status === 'all') {
+                // Explicit status=all intentionally leaves all statuses unfiltered
+            } elseif (filled($status) && ! in_array($status, ['resolved_duplicate', 'resolved_not_duplicate', 'overridden'], true)) {
                 $query->where('status', $status);
+            } else {
+                // Default active queue shows only pending flags; resolved and rejected move to their own tabs
+                $query->where('status', 'pending');
             }
         }
 
@@ -567,6 +636,8 @@ class DuplicateController extends Controller
     {
         return array_filter([
             'program' => $request->input('program'),
+            'year' => $request->input('year'),
+            'project_id' => $request->input('project_id'),
             'municipality' => $request->input('municipality'),
             'barangay' => $request->input('barangay'),
             'sex' => $request->input('sex'),

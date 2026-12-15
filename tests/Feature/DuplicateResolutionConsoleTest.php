@@ -329,7 +329,7 @@ test('validator can bulk resolve all matching low-risk flags across pages withou
         'province' => 'Bukidnon',
     ]);
 
-    $lowFlag = DuplicateFlag::create(['beneficiary_id' => $lowCand->id, 'matched_beneficiary_id' => $master->id, 'match_score' => 65, 'match_type' => 'low', 'status' => 'pending']);
+    $lowFlag = DuplicateFlag::create(['beneficiary_id' => $lowCand->id, 'matched_beneficiary_id' => $master->id, 'match_score' => 50, 'match_type' => 'low', 'status' => 'pending']);
     $exactFlag = DuplicateFlag::create(['beneficiary_id' => $exactCand->id, 'matched_beneficiary_id' => $master->id, 'match_score' => 100, 'match_type' => 'exact', 'status' => 'pending']);
 
     $response = $this->actingAs($this->admin)->post(route('duplicates.bulk-resolve'), [
@@ -337,7 +337,7 @@ test('validator can bulk resolve all matching low-risk flags across pages withou
         'confirm_bulk' => 1,
         'risk_level' => 'low',
         'status' => 'resolved_not_duplicate',
-        'remarks' => 'Bulk cleared low-risk <70% flags after barangay verification',
+        'remarks' => 'Bulk cleared low-risk <55% flags after barangay verification',
     ]);
 
     $response->assertRedirect(route('duplicates.index', ['risk_level' => 'low']))
@@ -382,7 +382,7 @@ test('bulk preview endpoint returns affected beneficiary names scoped to selecte
     ]);
 
     DuplicateFlag::create(['beneficiary_id' => $exactCand->id, 'matched_beneficiary_id' => $master->id, 'match_score' => 100, 'match_type' => 'exact', 'status' => 'pending']);
-    DuplicateFlag::create(['beneficiary_id' => $lowCand->id, 'matched_beneficiary_id' => $master->id, 'match_score' => 65, 'match_type' => 'low', 'status' => 'pending']);
+    DuplicateFlag::create(['beneficiary_id' => $lowCand->id, 'matched_beneficiary_id' => $master->id, 'match_score' => 50, 'match_type' => 'low', 'status' => 'pending']);
 
     $response = $this->actingAs($this->admin)->getJson(route('duplicates.bulk-preview', [
         'select_all_matching' => 1,

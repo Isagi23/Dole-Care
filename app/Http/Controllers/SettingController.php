@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\SystemSetting;
+use App\Services\DatabaseBackupService;
 use App\Services\YearlyArchiveService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class SettingController extends Controller
 {
     public function __construct(
-        protected YearlyArchiveService $archiveService
+        protected YearlyArchiveService $archiveService,
+        protected DatabaseBackupService $backupService
     ) {}
 
     public function index(): View
@@ -33,8 +35,33 @@ class SettingController extends Controller
 
         $yearSummaries = $this->archiveService->availableYearsSummary();
         $archives = $this->archiveService->listArchives();
+        $dbBackups = $this->backupService->listBackups();
 
-        return view('settings.index', compact('settings', 'yearSummaries', 'archives'));
+        return view('settings.index', compact('settings', 'yearSummaries', 'archives', 'dbBackups'));
+    }
+
+    public function createDatabaseBackup(): RedirectResponse
+    {
+        $result = $this->backupService->createBackup();
+
+        return redirect()->route('settings.index')
+            ->with('success', sprintf(
+                'Full database backup created (%s — %d tables, %d rows, %s). You can download it below for offline USB archiving.',
+                $result['filename'],
+                $result['table_count'],
+                $result['row_count'],
+                $this->backupService->formatBytes($result['size_bytes'])
+            ));
+    }
+
+    public function downloadDatabaseBackup(string $filename): BinaryFileResponse
+    {
+        $path = $this->backupService->resolveBackupPath($filename);
+        abort_if($path === null, 404, 'Database backup file not found.');
+
+        return response()->download($path, basename($path), [
+            'Content-Type' => 'application/gzip',
+        ]);
     }
 
     public function createYearlyArchive(Request $request): RedirectResponse

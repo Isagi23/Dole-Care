@@ -103,6 +103,18 @@ test('admin can approve or reject self-registered account requests', function ()
         ->and($pendingViewer->is_active)->toBeFalse()
         ->and($pendingViewer->rejection_reason)->toBe('Unverified employee ID');
 
+    // Rejected accounts must not appear in the User Management staff table
+    $indexResponse = $this->actingAs($this->admin)
+        ->get(route('users.index'))
+        ->assertOk()
+        ->assertSee('Carlos Applicant')
+        ->assertDontSee('rosa@dole-bukidnon.gov.ph');
+
+    preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', $indexResponse->getContent(), $tbodyMatch);
+    expect($tbodyMatch[1] ?? '')->toContain('Carlos Applicant')
+        ->and($tbodyMatch[1] ?? '')->not->toContain('Rosa Declined')
+        ->and($tbodyMatch[1] ?? '')->not->toContain('rosa@dole-bukidnon.gov.ph');
+
     // Sign out admin, verify approved user can sign in and rejected user is blocked
     $this->post(route('logout'));
 

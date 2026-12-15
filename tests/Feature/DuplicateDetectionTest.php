@@ -153,11 +153,11 @@ test('exact name match with different birthdates and IDs automatically triggers 
         'availment_year' => 2026,
     ];
 
-    // 1. Service evaluation
+    // 1. Service evaluation (First 10 + Last 20 + Address 10 = 40; DOB & Gov ID differ = 0)
     $result = $this->duplicateService->checkDuplicates($payload);
 
     expect($result['has_duplicates'])->toBeTrue();
-    expect($result['max_score'])->toBeGreaterThanOrEqual(75);
+    expect($result['max_score'])->toBe(40);
     expect($result['is_same_name_diff_identity'])->toBeTrue();
 
     // 2. Controller endpoint verification (409 Conflict with same_name_detected status)

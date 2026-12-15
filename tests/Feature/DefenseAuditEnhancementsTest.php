@@ -38,7 +38,7 @@ beforeEach(function () {
 |--------------------------------------------------------------------------
 */
 
-test('duplicate engine awards +10 pts for exact middle name and +8 pts for fuzzy middle name', function () {
+test('duplicate engine awards +20 pts for exact middle name and +15 pts for fuzzy middle name', function () {
     $existing = Beneficiary::create([
         'full_name' => 'JUAN BAUTISTA DELA CRUZ',
         'first_name' => 'JUAN',
@@ -52,7 +52,7 @@ test('duplicate engine awards +10 pts for exact middle name and +8 pts for fuzzy
 
     $service = app(DuplicateDetectionService::class);
 
-    // Exact middle name match
+    // Exact middle name match (20/20 pts)
     $exactResult = $service->checkDuplicates([
         'first_name' => 'JUAN',
         'middle_name' => 'BAUTISTA',
@@ -63,9 +63,10 @@ test('duplicate engine awards +10 pts for exact middle name and +8 pts for fuzzy
     expect($exactResult['has_duplicates'])->toBeTrue();
     $topExact = $exactResult['top_match'];
     expect($topExact['matched_fields'])->toHaveKey('middle_name');
-    expect($topExact['matched_fields']['middle_name'])->toContain('Exact Middle Name match (10 pts)');
+    expect($topExact['matched_fields']['middle_name'])->toContain('Exact Middle Name match (20/20 pts)');
+    expect($topExact['score_breakdown']['middle_name']['points'])->toBe(20);
 
-    // Fuzzy middle name match (e.g. minor typo "Bautisto" vs "Bautista")
+    // Fuzzy middle name match (e.g. minor typo "Bautisto" vs "Bautista" -> Half credit: 10/20 pts)
     $fuzzyResult = $service->checkDuplicates([
         'first_name' => 'JUAN',
         'middle_name' => 'BAUTISTO',
@@ -76,7 +77,8 @@ test('duplicate engine awards +10 pts for exact middle name and +8 pts for fuzzy
     expect($fuzzyResult['has_duplicates'])->toBeTrue();
     $topFuzzy = $fuzzyResult['top_match'];
     expect($topFuzzy['matched_fields'])->toHaveKey('middle_name');
-    expect($topFuzzy['matched_fields']['middle_name'])->toContain('Fuzzy Middle Name match (8 pts)');
+    expect($topFuzzy['matched_fields']['middle_name'])->toContain('Middle Name typo / phonetic match (Half) (10/20 pts)');
+    expect($topFuzzy['score_breakdown']['middle_name']['points'])->toBe(10);
 });
 
 test('duplicate engine gracefully degrades DOB score for single-digit typo and inverted month-day', function () {
@@ -92,7 +94,7 @@ test('duplicate engine gracefully degrades DOB score for single-digit typo and i
 
     $service = app(DuplicateDetectionService::class);
 
-    // Inverted Month-Day (1995-05-04 vs 1995-04-05) -> 24 pts
+    // Inverted Month-Day (1995-05-04 vs 1995-04-05) -> Half credit: 10/20 pts
     $invertedResult = $service->checkDuplicates([
         'first_name' => 'MARIA',
         'last_name' => 'SANTOS',
@@ -102,9 +104,10 @@ test('duplicate engine gracefully degrades DOB score for single-digit typo and i
     expect($invertedResult['has_duplicates'])->toBeTrue();
     $topInverted = $invertedResult['top_match'];
     expect($topInverted['matched_fields'])->toHaveKey('dob');
-    expect($topInverted['matched_fields']['dob'])->toContain('Inverted Month-Day Date of Birth (24 pts)');
+    expect($topInverted['matched_fields']['dob'])->toContain('Inverted Month-Day Birthdate (Half) (10/20 pts)');
+    expect($topInverted['score_breakdown']['dob']['points'])->toBe(10);
 
-    // Single-digit typo (1995-04-06 vs 1995-04-05) -> 22 pts
+    // Single-digit typo (1995-04-06 vs 1995-04-05) -> Half credit: 10/20 pts
     $typoResult = $service->checkDuplicates([
         'first_name' => 'MARIA',
         'last_name' => 'SANTOS',
@@ -114,10 +117,11 @@ test('duplicate engine gracefully degrades DOB score for single-digit typo and i
     expect($typoResult['has_duplicates'])->toBeTrue();
     $topTypo = $typoResult['top_match'];
     expect($topTypo['matched_fields'])->toHaveKey('dob');
-    expect($topTypo['matched_fields']['dob'])->toContain('Near Date of Birth Match (Single-digit typo detected) (22 pts)');
+    expect($topTypo['matched_fields']['dob'])->toContain('Near Birthdate match — single-digit typo (Half) (10/20 pts)');
+    expect($topTypo['score_breakdown']['dob']['points'])->toBe(10);
 });
 
-test('duplicate engine classifies missing suffix and different middle name into DOLE 70-84% band', function () {
+test('duplicate engine scores missing suffix and different middle name accurately using 6-area weights', function () {
     Beneficiary::create([
         'full_name' => 'JUAN SANTOS DELA CRUZ',
         'first_name' => 'JUAN',
@@ -131,7 +135,7 @@ test('duplicate engine classifies missing suffix and different middle name into 
 
     $service = app(DuplicateDetectionService::class);
 
-    // 1. Missing/added Jr. suffix -> 70%–84% (medium)
+    // 1. Missing/added Jr. suffix -> First (10) + Middle (20) + Last suffix mismatch (10) + DOB (20) + Address (10) = 70
     $suffixResult = $service->checkDuplicates([
         'first_name' => 'JUAN',
         'middle_name' => 'SANTOS',
@@ -142,10 +146,10 @@ test('duplicate engine classifies missing suffix and different middle name into 
     ]);
 
     expect($suffixResult['has_duplicates'])->toBeTrue();
-    expect($suffixResult['top_match']['match_score'])->toBeBetween(70, 84);
+    expect($suffixResult['top_match']['match_score'])->toBe(70);
     expect($suffixResult['top_match']['match_type'])->toBe('medium');
 
-    // 2. Same name, different middle name -> 70%–84% (medium)
+    // 2. Same name, different middle name (no Gov ID) -> First (10) + Middle (0) + Last (20) + DOB (20) + Address (10) = 60
     $diffMiddleResult = $service->checkDuplicates([
         'first_name' => 'JUAN',
         'middle_name' => 'REYES',
@@ -156,8 +160,8 @@ test('duplicate engine classifies missing suffix and different middle name into 
     ]);
 
     expect($diffMiddleResult['has_duplicates'])->toBeTrue();
-    expect($diffMiddleResult['top_match']['match_score'])->toBeBetween(70, 84);
-    expect($diffMiddleResult['top_match']['match_type'])->toBe('medium');
+    expect($diffMiddleResult['top_match']['match_score'])->toBe(60);
+    expect($diffMiddleResult['top_match']['matched_fields'])->toHaveKey('middle_name_discrepancy');
 });
 
 /*

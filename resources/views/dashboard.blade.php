@@ -8,7 +8,7 @@
 <div class="mb-6 flex flex-col lg:flex-row items-start lg:items-center justify-between rounded-2xl border border-blue-700/50 bg-blue-800 p-4 sm:p-6 text-white shadow-sm relative overflow-hidden gap-4">
     <div class="flex items-center gap-3 sm:gap-4 relative z-10 min-w-0">
         <div class="rounded-2xl bg-white p-2 shadow-xs border border-white/20 shrink-0">
-            <img src="{{ asset('logo dole.png') }}" alt="DOLE Official Logo" class="h-10 w-10 sm:h-12 sm:w-12 object-contain bg-white">
+            <img src="{{ asset('dole-logo.png') }}" alt="DOLE Official Logo" class="h-10 w-10 sm:h-12 sm:w-12 object-contain bg-white">
         </div>
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -253,42 +253,42 @@
                 <div>
                     <div class="flex items-center gap-2 mb-1.5">
                         <span class="inline-flex items-center justify-center min-w-16 px-2 py-0.5 rounded-lg bg-red-600 text-[11px] font-black text-white shadow-2xs shrink-0 tabular-nums">100%</span>
-                        <h4 class="font-extrabold text-red-950 text-xs leading-snug">Exact Match</h4>
+                        <h4 class="font-extrabold text-red-950 text-xs leading-snug">Exact Duplicate</h4>
                     </div>
-                    <p class="text-[11px] text-red-800 leading-relaxed">All core fields match identically (Full Name, Birthdate, and Address / Gov ID).</p>
+                    <p class="text-[11px] text-red-800 leading-relaxed">All 6 fields match identically (Last, Middle, First Name, B-Day, Address &amp; Gov ID).</p>
                 </div>
             </div>
 
-            {{-- High Similarity Risk (85% - 99%) --}}
+            {{-- High Probability Duplicate (80% - 99%) --}}
             <div class="rounded-xl border border-orange-200 bg-orange-50/60 p-3.5 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-2 mb-1.5">
-                        <span class="inline-flex items-center justify-center min-w-16 px-2 py-0.5 rounded-lg bg-orange-500 text-[11px] font-black text-white shadow-2xs shrink-0 tabular-nums">85%–99%</span>
-                        <h4 class="font-extrabold text-orange-950 text-xs leading-snug">Wrong Spelling / Human Error</h4>
+                        <span class="inline-flex items-center justify-center min-w-16 px-2 py-0.5 rounded-lg bg-orange-500 text-[11px] font-black text-white shadow-2xs shrink-0 tabular-nums">80%–99%</span>
+                        <h4 class="font-extrabold text-orange-950 text-xs leading-snug">High Probability Duplicate</h4>
                     </div>
-                    <p class="text-[11px] text-orange-800 leading-relaxed">Misspelled name, phonetic similarity, or single-digit birthdate encoding typo.</p>
+                    <p class="text-[11px] text-orange-800 leading-relaxed">Core identity matches (Last, Middle, B-Day, Gov ID) with only a minor typo, moved barangay, or different ID type.</p>
                 </div>
             </div>
 
-            {{-- Moderate Similarity Risk (70% - 84%) --}}
+            {{-- Possible Duplicate (55% - 79%) --}}
             <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-2 mb-1.5">
-                        <span class="inline-flex items-center justify-center min-w-16 px-2 py-0.5 rounded-lg bg-amber-500 text-[11px] font-black text-white shadow-2xs shrink-0 tabular-nums">70%–84%</span>
-                        <h4 class="font-extrabold text-amber-950 text-xs leading-snug">Missing Suffix / Middle Name</h4>
+                        <span class="inline-flex items-center justify-center min-w-16 px-2 py-0.5 rounded-lg bg-amber-500 text-[11px] font-black text-white shadow-2xs shrink-0 tabular-nums">55%–79%</span>
+                        <h4 class="font-extrabold text-amber-950 text-xs leading-snug">Possible Duplicate</h4>
                     </div>
-                    <p class="text-[11px] text-amber-800 leading-relaxed">Missing Jr./Sr. suffix, same name with different middle name, or namesake.</p>
+                    <p class="text-[11px] text-amber-800 leading-relaxed">Several key fields match, but 1–2 core fields differ or are not provided — compare side-by-side.</p>
                 </div>
             </div>
 
-            {{-- Low Similarity / Distinct (< 70%) --}}
+            {{-- Low Match (< 55%) --}}
             <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-2 mb-1.5">
-                        <span class="inline-flex items-center justify-center min-w-16 px-2 py-0.5 rounded-lg bg-emerald-600 text-[11px] font-black text-white shadow-2xs shrink-0 tabular-nums">&lt;70%</span>
-                        <h4 class="font-extrabold text-emerald-950 text-xs leading-snug">Below Threshold / Distinct</h4>
+                        <span class="inline-flex items-center justify-center min-w-16 px-2 py-0.5 rounded-lg bg-emerald-600 text-[11px] font-black text-white shadow-2xs shrink-0 tabular-nums">&lt;55%</span>
+                        <h4 class="font-extrabold text-emerald-950 text-xs leading-snug">Low Match (Review)</h4>
                     </div>
-                    <p class="text-[11px] text-emerald-800 leading-relaxed">Divergent record details below the 70% DOLE duplicate flagging cutoff.</p>
+                    <p class="text-[11px] text-emerald-800 leading-relaxed">Only 1–2 fields match (siblings, relatives, or household co-availment check).</p>
                 </div>
             </div>
         </div>
@@ -392,8 +392,8 @@
                     <div class="flex items-center gap-3">
                         <span class="inline-flex w-16 justify-center rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-black text-white tabular-nums">100%</span>
                         <div>
-                            <p class="text-xs font-extrabold text-rose-950">Exact Match</p>
-                            <p class="text-[11px] text-rose-800">All core identity fields match identically</p>
+                            <p class="text-xs font-extrabold text-rose-950">Exact Duplicate</p>
+                            <p class="text-[11px] text-rose-800">All 6 scored fields match identically</p>
                         </div>
                     </div>
                     <span class="text-lg font-black text-rose-700 tabular-nums">{{ number_format($pendingRiskBands['exact'] ?? 0) }} &rarr;</span>
@@ -402,10 +402,10 @@
                 <a href="{{ route('duplicates.index', ['risk_level' => 'high']) }}"
                    class="flex items-center justify-between rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 transition hover:bg-orange-50">
                     <div class="flex items-center gap-3">
-                        <span class="inline-flex w-16 justify-center rounded-lg bg-orange-600 px-2 py-1 text-[11px] font-black text-white tabular-nums">85%–99%</span>
+                        <span class="inline-flex w-16 justify-center rounded-lg bg-orange-600 px-2 py-1 text-[11px] font-black text-white tabular-nums">80%–99%</span>
                         <div>
-                            <p class="text-xs font-extrabold text-orange-950">Wrong Spelling / Human Error</p>
-                            <p class="text-[11px] text-orange-800">Misspelled names or 1-digit birthdate typos</p>
+                            <p class="text-xs font-extrabold text-orange-950">High Probability Duplicate</p>
+                            <p class="text-[11px] text-orange-800">Core identity matches with minor typo, address, or ID variance</p>
                         </div>
                     </div>
                     <span class="text-lg font-black text-orange-700 tabular-nums">{{ number_format($pendingRiskBands['high'] ?? 0) }} &rarr;</span>
@@ -414,10 +414,10 @@
                 <a href="{{ route('duplicates.index', ['risk_level' => 'moderate']) }}"
                    class="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 transition hover:bg-amber-50">
                     <div class="flex items-center gap-3">
-                        <span class="inline-flex w-16 justify-center rounded-lg bg-amber-500 px-2 py-1 text-[11px] font-black text-white tabular-nums">70%–84%</span>
+                        <span class="inline-flex w-16 justify-center rounded-lg bg-amber-500 px-2 py-1 text-[11px] font-black text-white tabular-nums">55%–79%</span>
                         <div>
-                            <p class="text-xs font-extrabold text-amber-950">Missing Suffix / Middle Name</p>
-                            <p class="text-[11px] text-amber-800">Missing Jr./Sr., different middle name, or namesake</p>
+                            <p class="text-xs font-extrabold text-amber-950">Possible Duplicate</p>
+                            <p class="text-[11px] text-amber-800">Partial core match — verify side-by-side before approving</p>
                         </div>
                     </div>
                     <span class="text-lg font-black text-amber-700 tabular-nums">{{ number_format($pendingRiskBands['moderate'] ?? 0) }} &rarr;</span>
@@ -426,10 +426,10 @@
                 <a href="{{ route('duplicates.index', ['risk_level' => 'low']) }}"
                    class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 transition hover:bg-emerald-50">
                     <div class="flex items-center gap-3">
-                        <span class="inline-flex w-16 justify-center rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-black text-white tabular-nums">&lt; 70%</span>
+                        <span class="inline-flex w-16 justify-center rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-black text-white tabular-nums">&lt; 55%</span>
                         <div>
-                            <p class="text-xs font-extrabold text-emerald-950">Below Threshold / Household Review</p>
-                            <p class="text-[11px] text-emerald-800">Distinct individuals flagged for household check</p>
+                            <p class="text-xs font-extrabold text-emerald-950">Low Match (Review)</p>
+                            <p class="text-[11px] text-emerald-800">Siblings, relatives, or household co-availment review</p>
                         </div>
                     </div>
                     <span class="text-lg font-black text-emerald-700 tabular-nums">{{ number_format($pendingRiskBands['low'] ?? 0) }} &rarr;</span>
@@ -438,7 +438,7 @@
         </div>
         <div class="mt-4 border-t border-slate-100 pt-3 text-center">
             <p class="text-[11px] font-semibold text-slate-500">
-                Prioritize 100% Exact and 85%–99% flags first; bulk-clear &lt; 70% flags after barangay verification.
+                Prioritize 100% Exact and 80%–99% High Probability flags first; review 55%–79% and &lt; 55% alerts after barangay verification.
             </p>
         </div>
     </div>
@@ -522,7 +522,7 @@
                     @foreach($recentDuplicates as $flag)
                         @php
                             $fScore = (int) $flag->match_score;
-                            $fBg = $fScore >= 100 ? 'bg-red-600' : ($fScore >= 85 ? 'bg-orange-500' : ($fScore >= 70 ? 'bg-amber-500' : 'bg-emerald-600'));
+                            $fBg = $fScore >= 100 ? 'bg-red-600' : ($fScore >= 80 ? 'bg-orange-500' : ($fScore >= 55 ? 'bg-amber-500' : 'bg-emerald-600'));
                         @endphp
                         <div class="flex items-center gap-3.5 rounded-xl border {{ $flag->household_match_flag ? 'border-blue-200 bg-blue-50/50' : 'border-amber-200 bg-amber-50/60' }} p-3 transition hover:shadow-2xs">
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {{ $fBg }} font-black text-white text-xs shadow-2xs">

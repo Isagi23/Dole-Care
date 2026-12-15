@@ -229,6 +229,7 @@ test('end-to-end project import, filtering, archiving, restoring, and project de
             'implementation_type' => 'ACP / Co-Partner (LGU)',
             'acp_partner_name' => 'LGU Malaybalay City',
             'municipality' => 'Malaybalay City',
+            'target_beneficiaries' => 2,
             'year' => 2026,
             'start_date' => '2026-12-01',
             'end_date' => '2026-12-10',

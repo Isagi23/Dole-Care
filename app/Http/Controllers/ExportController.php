@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\BeneficiariesExport;
 use App\Models\AuditLog;
 use App\Models\Beneficiary;
+use App\Models\BeneficiaryProgram;
 use App\Models\Program;
 use App\Models\Project;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -29,6 +30,16 @@ class ExportController extends Controller
             ->orderByDesc('year')
             ->orderBy('name')
             ->get(['id', 'name', 'municipality', 'year']);
+        $availableYears = BeneficiaryProgram::query()
+            ->whereNotNull('availment_year')
+            ->distinct()
+            ->pluck('availment_year')
+            ->merge(Project::query()->whereNotNull('year')->distinct()->pluck('year'))
+            ->map(fn ($y) => (int) $y)
+            ->filter(fn (int $y) => $y > 0)
+            ->unique()
+            ->sortDesc()
+            ->values();
         $municipalities = Beneficiary::distinct()->whereNotNull('municipality')->where('municipality', '!=', '')->pluck('municipality')->sort()->values();
 
         // Selected municipality's barangays for dependent dropdown
@@ -58,11 +69,12 @@ class ExportController extends Controller
         $maleCount = (clone $query)->where('sex', 'Male')->count();
         $femaleCount = (clone $query)->where('sex', 'Female')->count();
         $exactDuplicateCount = (clone $query)->whereHas('duplicateFlags', fn ($q) => $q->activeRecords()->where('match_score', '>=', 100))->count();
-        $highRiskCount = (clone $query)->whereHas('duplicateFlags', fn ($q) => $q->activeRecords()->whereBetween('match_score', [85, 99]))->count();
+        $highRiskCount = (clone $query)->whereHas('duplicateFlags', fn ($q) => $q->activeRecords()->whereBetween('match_score', [80, 99]))->count();
 
         return view('exports.index', compact(
             'programs',
             'projects',
+            'availableYears',
             'municipalities',
             'barangays',
             'totalCount',
@@ -118,14 +130,16 @@ class ExportController extends Controller
             'project_name' => $projectName ? 'TUPAD — '.$projectName : 'TUPAD',
         ];
 
+        $maskPii = $this->shouldMaskPiiForCurrentUser();
+
         AuditLog::log([
             'action' => 'export_excel',
-            'description' => "Exported {$count} beneficiaries to TUPAD Annex D Excel (.xlsx)",
+            'description' => "Exported {$count} beneficiaries to TUPAD Annex D Excel (.xlsx)".($maskPii ? ' [PII Masked]' : ''),
         ]);
 
         $fileName = 'dole_beneficiaries_export_'.date('Y-m-d_His').'.xlsx';
 
-        return Excel::download(new BeneficiariesExport($query, $metadata), $fileName);
+        return Excel::download(new BeneficiariesExport($query, $metadata, $maskPii), $fileName);
     }
 
     /**
@@ -134,10 +148,11 @@ class ExportController extends Controller
     public function exportCsv(Request $request): StreamedResponse
     {
         $beneficiaries = $this->getFilteredQuery($request)->get();
+        $maskPii = $this->shouldMaskPiiForCurrentUser();
 
         AuditLog::log([
             'action' => 'export_csv',
-            'description' => 'Exported '.$beneficiaries->count().' beneficiaries to CSV',
+            'description' => 'Exported '.$beneficiaries->count().' beneficiaries to CSV'.($maskPii ? ' [PII Masked]' : ''),
         ]);
 
         $headers = [
@@ -147,11 +162,12 @@ class ExportController extends Controller
 
         $upper = static function (?string $value, string $fallback = ''): string {
             $trimmed = trim((string) ($value ?? ''));
+            $formatted = $trimmed === '' ? $fallback : mb_strtoupper($trimmed, 'UTF-8');
 
-            return $trimmed === '' ? $fallback : mb_strtoupper($trimmed, 'UTF-8');
+            return self::sanitizeCsvCell($formatted);
         };
 
-        $callback = function () use ($beneficiaries, $upper) {
+        $callback = function () use ($beneficiaries, $upper, $maskPii) {
             $file = fopen('php://output', 'w');
             fputcsv($file, [
                 'NO.',
@@ -207,9 +223,9 @@ class ExportController extends Controller
                     $upper($profile?->project_location_province ?: ($b->province ?: 'BUKIDNON')),
                     $upper($profile?->project_location_district ?: $b->district),
                     $upper($b->government_id_type, 'N/A'),
-                    $upper($b->government_id_number, 'N/A'),
-                    $upper($b->contact_number, 'N/A'),
-                    $upper($profile?->epayment_account_no, 'N/A'),
+                    $maskPii ? self::maskSensitiveValue($b->government_id_number) : $upper($b->government_id_number, 'N/A'),
+                    $maskPii ? self::maskSensitiveValue($b->contact_number) : $upper($b->contact_number, 'N/A'),
+                    $maskPii ? self::maskSensitiveValue($profile?->epayment_account_no) : $upper($profile?->epayment_account_no, 'N/A'),
                     $upper($profile?->beneficiary_type),
                     $upper($profile?->occupation),
                     $upper($b->sex),
@@ -220,7 +236,7 @@ class ExportController extends Controller
                     $upper($profile?->dependent_relationship),
                     $employmentInterest,
                     $upper($profile?->skills_training_needed, 'N/A'),
-                    BeneficiariesExport::formatYearProjectLabel($b, true),
+                    self::sanitizeCsvCell(BeneficiariesExport::formatYearProjectLabel($b, true)),
                 ]);
             }
             fclose($file);
@@ -238,30 +254,73 @@ class ExportController extends Controller
         ini_set('memory_limit', '512M');
         set_time_limit(180);
 
-        // Limit query to 250 records for optimal PDF rendering performance
-        $beneficiaries = $this->getFilteredQuery($request)->take(250)->get();
+        // Limit query to 250 records for optimal PDF rendering performance and warn if truncated
+        $pdfQuery = $this->getFilteredQuery($request);
+        $totalFilteredCount = (clone $pdfQuery)->count();
+        $pdfLimit = 250;
+        $beneficiaries = $pdfQuery->take($pdfLimit)->get();
+        $isTruncated = $totalFilteredCount > $pdfLimit;
+        $maskPii = $this->shouldMaskPiiForCurrentUser();
 
         AuditLog::log([
             'action' => 'export_pdf',
-            'description' => 'Exported '.$beneficiaries->count().' beneficiaries to PDF',
+            'description' => 'Exported '.$beneficiaries->count().($isTruncated ? " of {$totalFilteredCount}" : '').' beneficiaries to PDF'.($maskPii ? ' [PII Masked]' : ''),
         ]);
 
         // Prepare Base64 logo for optimal DomPDF rendering without file path resolution issues
-        $logoPath = public_path('logo dole.png');
-        if (! file_exists($logoPath)) {
-            $logoPath = public_path('dole-logo.png');
-        }
+        $logoPath = public_path('dole-logo.png');
         $logoSrc = file_exists($logoPath)
             ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath))
             : null;
 
-        $pdf = Pdf::loadView('exports.beneficiaries_pdf', compact('beneficiaries', 'logoSrc'))
+        $pdf = Pdf::loadView('exports.beneficiaries_pdf', compact('beneficiaries', 'logoSrc', 'totalFilteredCount', 'isTruncated', 'pdfLimit', 'maskPii'))
             ->setPaper('a4', 'landscape')
             ->setOption('isHtml5ParserEnabled', true)
             ->setOption('isRemoteEnabled', false)
             ->setOption('defaultFont', 'sans-serif');
 
         return $pdf->download('dole_beneficiaries_report_'.date('Y-m-d').'.pdf');
+    }
+
+    /**
+     * Mask sensitive identifiers (Gov ID, Contact No., E-Payment Account) for read-only Viewer exports per RA 10173.
+     */
+    public static function maskSensitiveValue(?string $value, string $fallback = 'N/A'): string
+    {
+        $trimmed = trim((string) ($value ?? ''));
+        if ($trimmed === '' || strtoupper($trimmed) === 'N/A') {
+            return $fallback;
+        }
+
+        $len = mb_strlen($trimmed, 'UTF-8');
+        if ($len <= 4) {
+            return str_repeat('*', $len);
+        }
+
+        return str_repeat('*', $len - 4).mb_substr($trimmed, -4, null, 'UTF-8');
+    }
+
+    protected function shouldMaskPiiForCurrentUser(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && $user->hasRole('Viewer') && ! $user->hasAnyRole(['Admin', 'Encoder']);
+    }
+
+    /**
+     * Neutralize spreadsheet formula injection characters (=, +, -, @, tab, CR) on CSV export.
+     */
+    public static function sanitizeCsvCell(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        if (preg_match('/^[=+\-@\t\r]/', $value) === 1 && ! is_numeric($value)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     /**
@@ -342,16 +401,16 @@ class ExportController extends Controller
                 });
             } elseif ($riskLevel === 'high' || $riskLevel === 'high_risk') {
                 $query->whereHas('duplicateFlags', function ($q) {
-                    $q->activeRecords()->whereBetween('match_score', [85, 99]);
+                    $q->activeRecords()->whereBetween('match_score', [80, 99]);
                 });
             } elseif ($riskLevel === 'moderate' || $riskLevel === 'moderate_risk') {
                 $query->whereHas('duplicateFlags', function ($q) {
-                    $q->activeRecords()->whereBetween('match_score', [70, 84]);
+                    $q->activeRecords()->whereBetween('match_score', [55, 79]);
                 });
             } elseif ($riskLevel === 'low' || $riskLevel === 'low_risk') {
                 $query->where(function ($q) {
                     $q->whereHas('duplicateFlags', function ($dq) {
-                        $dq->activeRecords()->where('match_score', '<', 70);
+                        $dq->activeRecords()->where('match_score', '<', 55);
                     })->orWhereDoesntHave('duplicateFlags', fn ($dq) => $dq->activeRecords());
                 });
             } elseif ($riskLevel === 'clean') {
@@ -360,17 +419,33 @@ class ExportController extends Controller
             }
         }
 
-        // 7. Program & Implementation / Project Filter
+        // 7. Program, Year & Implementation / Project Filter
         if ($programCode = $request->input('program')) {
             $query->whereHas('beneficiaryPrograms.program', function ($q) use ($programCode) {
                 $q->where('code', $programCode);
             });
         }
 
-        if ($projectId = $request->input('project_id')) {
-            $query->whereHas('beneficiaryPrograms', function ($q) use ($projectId) {
-                $q->where('project_id', $projectId);
-            });
+        if ($year = trim((string) $request->input('year'))) {
+            if (ctype_digit($year)) {
+                $yearInt = (int) $year;
+                $query->whereHas('beneficiaryPrograms', function ($q) use ($yearInt) {
+                    $q->where('availment_year', $yearInt)
+                        ->orWhereHas('project', fn ($pq) => $pq->where('year', $yearInt));
+                });
+            }
+        }
+
+        if ($projectId = trim((string) $request->input('project_id'))) {
+            if ($projectId === 'unassigned') {
+                $query->whereDoesntHave('beneficiaryPrograms', function ($q) {
+                    $q->whereNotNull('project_id');
+                });
+            } elseif (ctype_digit($projectId)) {
+                $query->whereHas('beneficiaryPrograms', function ($q) use ($projectId) {
+                    $q->where('project_id', (int) $projectId);
+                });
+            }
         }
 
         // 8. Sector Filter (Senior, PWD, Student)

@@ -119,9 +119,10 @@
             </a>
 
             <form method="POST" action="{{ route('projects.destroy', $project) }}"
-                  data-confirm="Delete this project? Enrolled beneficiaries will remain in the database as unassigned."
-                  data-confirm-title="Delete Project"
-                  data-confirm-btn="Yes, Delete Project">
+                  data-confirm="Delete project &quot;{{ $project->name }}&quot;? The project and all beneficiaries exclusive to it will be moved to Archives (returning beneficiaries enrolled in other active projects will stay active). You can restore it anytime from Archives."
+                  data-confirm-title="Archive Project & Its Records"
+                  data-confirm-btn="Yes, Archive Project"
+                  data-confirm-variant="danger">
                 @csrf
                 @method('DELETE')
                 <button type="submit"

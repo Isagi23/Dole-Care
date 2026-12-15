@@ -76,9 +76,9 @@ class DashboardController extends Controller
 
         $pendingRiskBands = [
             'exact' => DuplicateFlag::activeRecords()->where('status', 'pending')->where('match_score', '>=', 100)->count(),
-            'high' => DuplicateFlag::activeRecords()->where('status', 'pending')->whereBetween('match_score', [85, 99])->count(),
-            'moderate' => DuplicateFlag::activeRecords()->where('status', 'pending')->whereBetween('match_score', [70, 84])->count(),
-            'low' => DuplicateFlag::activeRecords()->where('status', 'pending')->where('match_score', '<', 70)->count(),
+            'high' => DuplicateFlag::activeRecords()->where('status', 'pending')->whereBetween('match_score', [80, 99])->count(),
+            'moderate' => DuplicateFlag::activeRecords()->where('status', 'pending')->whereBetween('match_score', [55, 79])->count(),
+            'low' => DuplicateFlag::activeRecords()->where('status', 'pending')->where('match_score', '<', 55)->count(),
         ];
 
         // 2. Program Distribution (Pie / Donut Chart)

@@ -131,6 +131,7 @@
         <input type="hidden" name="delete_all_matching" :value="selectOverall ? '1' : '0'">
         <input type="hidden" name="search" value="{{ request('search') }}">
         <input type="hidden" name="program" value="{{ request('program') }}">
+        <input type="hidden" name="year" value="{{ request('year') }}">
         <input type="hidden" name="project_id" value="{{ request('project_id') }}">
         <input type="hidden" name="municipality" value="{{ request('municipality') }}">
         <input type="hidden" name="barangay" value="{{ request('barangay') }}">
@@ -211,6 +212,16 @@
                     </select>
                     @endif
 
+                    <select name="year" aria-label="Filter by year" onchange="this.form.submit()"
+                            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-blue-700 focus:outline-none shadow-2xs {{ request('year') ? 'border-blue-700 text-blue-900 bg-blue-50/50 ring-1 ring-blue-700' : '' }}">
+                        <option value="">All Years</option>
+                        @foreach($availableYears as $yr)
+                            <option value="{{ $yr }}" {{ (string) request('year') === (string) $yr ? 'selected' : '' }}>
+                                {{ $yr }}
+                            </option>
+                        @endforeach
+                    </select>
+
                     <select name="project_id" aria-label="Filter by project implementation" onchange="this.form.submit()"
                             class="max-w-[240px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-blue-700 focus:outline-none shadow-2xs {{ request('project_id') ? 'border-blue-700 text-blue-900 bg-blue-50/50 ring-1 ring-blue-700' : '' }}">
                         <option value="">All Project Implementations</option>
@@ -232,7 +243,7 @@
                         @endforeach
                     </select>
 
-                    @if(request()->hasAny(['search', 'program', 'project_id', 'municipality', 'sector', 'has_duplicates']))
+                    @if(request()->hasAny(['search', 'program', 'year', 'project_id', 'municipality', 'sector', 'has_duplicates']))
                         <a href="{{ route('beneficiaries.index') }}" 
                            class="rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition-colors"
                            title="Reset all filters">

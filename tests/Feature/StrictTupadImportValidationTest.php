@@ -281,7 +281,13 @@ test('strict TUPAD validator accepts reordered columns when all required fields 
             $this->post(route('projects.store'), [
                 'program_id' => $tupadId,
                 'name' => 'Duplicate File Project Blocked',
+                'implementation_type' => 'Direct Implementation',
+                'municipality' => 'Valencia City',
+                'target_beneficiaries' => 50,
                 'year' => 2026,
+                'start_date' => '2026-06-01',
+                'end_date' => '2026-06-10',
+                'implementation_days' => 10,
                 'file' => new UploadedFile($resavedPath, 'brand_new_filename.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
             ])->assertRedirect()->assertSessionHas('error');
 
@@ -632,7 +638,7 @@ test('deleting a project, clearing its beneficiaries, or deleting the import log
         ])->assertRedirect()->assertSessionHas('success');
 
         // 3. Delete the ImportLog directly -> File B can be re-imported again
-        $latestLog = ImportLog::latest()->firstOrFail();
+        $latestLog = ImportLog::where('project_id', $projectB->id)->latest('id')->firstOrFail();
         $this->delete(route('import.destroy', $latestLog))
             ->assertRedirect(route('import.index'));
 

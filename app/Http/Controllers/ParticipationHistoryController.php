@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Beneficiary;
 use App\Models\BeneficiaryProgram;
 use App\Models\Program;
+use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -17,7 +18,10 @@ class ParticipationHistoryController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->input('search'));
-        $year = $request->filled('year') ? (int) $request->input('year') : null;
+        $year = $request->filled('year') && ctype_digit((string) $request->input('year'))
+            ? (int) $request->input('year')
+            : null;
+        $projectId = trim((string) $request->input('project_id'));
         $programCode = strtoupper(trim((string) $request->input('program')));
         $municipality = trim((string) $request->input('municipality'));
 
@@ -33,7 +37,7 @@ class ParticipationHistoryController extends Controller
             ->with([
                 'beneficiary:id,full_name,first_name,middle_name,last_name,suffix,barangay,municipality',
                 'program:id,code,name',
-                'project:id,name',
+                'project:id,name,year',
             ])
             ->whereHas('beneficiary');
 
@@ -46,7 +50,16 @@ class ParticipationHistoryController extends Controller
         }
 
         if ($year !== null) {
-            $query->where('availment_year', $year);
+            $query->where(function ($q) use ($year) {
+                $q->where('availment_year', $year)
+                    ->orWhereHas('project', fn ($pq) => $pq->where('year', $year));
+            });
+        }
+
+        if ($projectId === 'unassigned') {
+            $query->whereNull('project_id');
+        } elseif ($projectId !== '' && ctype_digit($projectId)) {
+            $query->where('project_id', (int) $projectId);
         }
 
         if ($programCode !== '') {
@@ -64,22 +77,33 @@ class ParticipationHistoryController extends Controller
             ->withQueryString();
 
         $availableYears = BeneficiaryProgram::forActiveBeneficiaries()
+            ->whereNotNull('availment_year')
             ->distinct()
-            ->orderByDesc('availment_year')
             ->pluck('availment_year')
-            ->filter()
+            ->merge(Project::query()->whereNotNull('year')->distinct()->pluck('year'))
+            ->map(fn ($y) => (int) $y)
+            ->filter(fn (int $y) => $y > 0)
+            ->unique()
+            ->sortDesc()
             ->values();
 
         $programs = Program::enabled()->orderBy('code')->get(['id', 'code', 'name']);
+        $projects = Project::query()
+            ->whereIn('program_id', $programs->pluck('id'))
+            ->orderByDesc('year')
+            ->orderBy('name')
+            ->get(['id', 'name', 'year']);
         $municipalities = Beneficiary::BUKIDNON_MUNICIPALITIES;
 
         return view('history.index', compact(
             'records',
             'availableYears',
             'programs',
+            'projects',
             'municipalities',
             'search',
             'year',
+            'projectId',
             'programCode',
             'municipality',
         ));

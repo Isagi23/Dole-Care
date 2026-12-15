@@ -18,7 +18,7 @@
             </span>
         </div>
 
-        <form method="GET" action="{{ route('history.index') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 {{ \App\Models\Program::isTupadOnly() ? 'lg:grid-cols-4' : 'lg:grid-cols-5' }}">
+        <form method="GET" action="{{ route('history.index') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 {{ \App\Models\Program::isTupadOnly() ? 'lg:grid-cols-5' : 'lg:grid-cols-6' }}">
             <div class="lg:col-span-2">
                 <label class="mb-1 block text-[11px] font-bold text-slate-600">Beneficiary Name</label>
                 <input type="text" name="search" value="{{ $search }}"
@@ -28,11 +28,25 @@
 
             <div>
                 <label class="mb-1 block text-[11px] font-bold text-slate-600">Year Participated</label>
-                <select name="year" onchange="this.form.submit()"
+                <select name="year" aria-label="Filter by year" onchange="this.form.submit()"
                         class="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-700 focus:outline-none">
                     <option value="">All Years</option>
                     @foreach($availableYears as $yr)
                         <option value="{{ $yr }}" {{ (string) $year === (string) $yr ? 'selected' : '' }}>{{ $yr }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label class="mb-1 block text-[11px] font-bold text-slate-600">Project Implementation</label>
+                <select name="project_id" aria-label="Filter by project implementation" onchange="this.form.submit()"
+                        class="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-700 focus:outline-none">
+                    <option value="">All Projects</option>
+                    <option value="unassigned" {{ $projectId === 'unassigned' ? 'selected' : '' }}>Unassigned to Project</option>
+                    @foreach($projects as $proj)
+                        <option value="{{ $proj->id }}" {{ (string) $projectId === (string) $proj->id ? 'selected' : '' }}>
+                            {{ $proj->year ? $proj->year . ' — ' : '' }}{{ $proj->name }}
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -64,6 +78,11 @@
                 <button type="submit" class="h-10 shrink-0 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer">
                     Search
                 </button>
+                @if(request()->hasAny(['search', 'year', 'project_id', 'program', 'municipality']))
+                    <a href="{{ route('history.index') }}" class="inline-flex h-10 shrink-0 items-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">
+                        Reset
+                    </a>
+                @endif
             </div>
         </form>
     </div>

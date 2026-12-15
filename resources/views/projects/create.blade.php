@@ -120,9 +120,9 @@
 
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-slate-700">
-                    Type of Implementation
+                    Type of Implementation *
                 </label>
-                <select name="implementation_type" x-model="implementationType"
+                <select name="implementation_type" x-model="implementationType" required
                         class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-800 cursor-pointer">
                     <option value="">&mdash; Select Implementation Type &mdash;</option>
                     @foreach($implementationTypes as $type)
@@ -138,9 +138,10 @@
              style="display: none;"
              class="mb-5 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
             <label for="acp-partner-name" class="mb-1.5 block text-xs font-bold text-blue-950">
-                ACP / Co-Partner / Third-Party Name
+                ACP / Co-Partner / Third-Party Name *
             </label>
             <input type="text" id="acp-partner-name" name="acp_partner_name" value="{{ old('acp_partner_name') }}" maxlength="200"
+                   :required="implementationType === '{{ \App\Http\Controllers\ProjectController::ACP_IMPLEMENTATION_TYPE }}'"
                    placeholder="e.g. LGU Malaybalay City, Barangay Sumpong, or Accredited Co-Partner Organization"
                    class="w-full rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-800">
             <p class="mt-1.5 text-[11px] font-medium text-blue-800/80">
@@ -152,9 +153,9 @@
         <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-slate-700">
-                    Location / Municipality
+                    Location / Municipality *
                 </label>
-                <select name="municipality" x-model="municipality" x-ref="municipalitySelect"
+                <select name="municipality" x-model="municipality" x-ref="municipalitySelect" required
                         class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-800">
                     <option value="">&mdash; Select Municipality &mdash;</option>
                     @foreach($municipalities as $mun)
@@ -165,9 +166,9 @@
 
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-slate-700">
-                    Target Beneficiaries
+                    Target Beneficiaries *
                 </label>
-                <input type="number" name="target_beneficiaries" x-model="targetBeneficiaries" min="1" max="100000"
+                <input type="number" name="target_beneficiaries" x-model="targetBeneficiaries" min="1" max="100000" required
                        placeholder="e.g. 500"
                        class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-900 tabular-nums placeholder-slate-400 focus:border-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-800">
             </div>
@@ -185,27 +186,27 @@
         <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-slate-700">
-                    Date of Implementation (Start)
+                    Date of Implementation (Start) *
                 </label>
-                <input type="date" name="start_date" x-model="startDate" @change="syncDaysFromDates()"
+                <input type="date" name="start_date" x-model="startDate" @change="syncDaysFromDates()" required
                        class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-800">
             </div>
 
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-slate-700">
-                    End Date <span class="text-slate-400 font-normal">(optional)</span>
+                    End Date *
                 </label>
-                <input type="date" name="end_date" x-model="endDate" @change="syncDaysFromDates()"
+                <input type="date" name="end_date" x-model="endDate" @change="syncDaysFromDates()" required
                        class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-800">
             </div>
 
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-slate-700">
-                    Days of Implementation
+                    Days of Implementation *
                 </label>
                 <input type="number" name="implementation_days" x-model="implementationDays"
                        @input="daysManuallyEdited = implementationDays !== ''"
-                       min="1" max="365" placeholder="e.g. 10"
+                       min="1" max="365" required placeholder="e.g. 10"
                        class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-900 tabular-nums placeholder-slate-400 focus:border-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-800">
             </div>
         </div>

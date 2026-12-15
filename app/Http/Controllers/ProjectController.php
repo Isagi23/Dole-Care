@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Imports\BeneficiariesImport;
+use App\Models\AuditLog;
 use App\Models\Beneficiary;
 use App\Models\BeneficiaryProgram;
+use App\Models\DuplicateFlag;
 use App\Models\Program;
 use App\Models\Project;
 use App\Models\SystemSetting;
 use App\Services\BeneficiaryImportService;
+use App\Services\DuplicateDetectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -19,7 +23,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class ProjectController extends Controller
 {
     public function __construct(
-        protected BeneficiaryImportService $importService
+        protected BeneficiaryImportService $importService,
+        protected DuplicateDetectionService $duplicateService
     ) {}
 
     /**
@@ -80,12 +85,24 @@ class ProjectController extends Controller
             ->whereNotNull('project_id')
             ->count();
 
+        $availableYears = Project::whereIn('program_id', $enabledProgramIds)
+            ->whereNotNull('year')
+            ->distinct()
+            ->orderByDesc('year')
+            ->pluck('year')
+            ->map(fn ($y) => (int) $y)
+            ->values();
+
         $projects = Project::with('program')
             ->withCount([
                 'beneficiaryPrograms' => fn ($q) => $q->forActiveBeneficiaries(),
             ])
             ->whereIn('program_id', $enabledProgramIds)
             ->when($selected, fn ($q) => $q->where('program_id', $selected->id))
+            ->when(
+                $request->filled('year') && ctype_digit((string) $request->input('year')),
+                fn ($q) => $q->where('year', (int) $request->input('year'))
+            )
             ->when($request->input('search'), function ($q, $s) {
                 $q->where(function ($sub) use ($s) {
                     $sub->where('name', 'like', "%{$s}%")
@@ -100,7 +117,7 @@ class ProjectController extends Controller
             ->paginate($this->resolvePerPage($request, 10))
             ->withQueryString();
 
-        return view('projects.index', compact('programs', 'selected', 'projects', 'totalProjectsCount', 'totalAssignedBeneficiaries'));
+        return view('projects.index', compact('programs', 'selected', 'projects', 'availableYears', 'totalProjectsCount', 'totalAssignedBeneficiaries'));
     }
 
     public function create(Request $request): View
@@ -123,19 +140,20 @@ class ProjectController extends Controller
         $data = $request->validate([
             'program_id' => ['required', 'exists:programs,id'],
             'name' => ['required', 'string', 'max:200'],
-            'implementation_type' => ['nullable', 'string', Rule::in(self::IMPLEMENTATION_TYPES)],
-            'acp_partner_name' => ['nullable', 'string', 'max:200'],
+            'implementation_type' => ['required', 'string', Rule::in(self::IMPLEMENTATION_TYPES)],
+            'acp_partner_name' => ['nullable', 'required_if:implementation_type,'.self::ACP_IMPLEMENTATION_TYPE, 'string', 'max:200'],
             'description' => ['nullable', 'string'],
-            'municipality' => ['nullable', 'string', 'max:100'],
-            'target_beneficiaries' => ['nullable', 'integer', 'min:1', 'max:100000'],
-            'year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'implementation_days' => ['nullable', 'integer', 'min:1', 'max:365'],
-            'file' => ['nullable', 'file', 'max:51200'],
+            'municipality' => ['required', 'string', 'max:100'],
+            'target_beneficiaries' => ['required', 'integer', 'min:1', 'max:100000'],
+            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'implementation_days' => ['required', 'integer', 'min:1', 'max:365'],
+            'file' => ['nullable', 'file', 'extensions:xlsx,xls,csv', 'mimes:xlsx,xls,csv,txt', 'max:51200'],
             'start_row' => ['nullable', 'integer', 'min:1'],
             'end_row' => ['nullable', 'integer', 'min:1'],
         ], [
+            'acp_partner_name.required_if' => 'Please specify the ACP / Co-Partner / Third-Party Name when selecting ACP / Co-Partner (LGU).',
             'file.uploaded' => 'The file failed to upload. Please ensure the file is saved and not locked by another application.',
         ]);
 
@@ -335,7 +353,8 @@ class ProjectController extends Controller
         $availableBarangays = Beneficiary::whereIn('id', function ($query) use ($project) {
             $query->select('beneficiary_id')
                 ->from('beneficiary_programs')
-                ->where('project_id', $project->id);
+                ->where('project_id', $project->id)
+                ->whereNull('deleted_at');
         })
             ->whereNotNull('barangay')
             ->where('barangay', '!=', '')
@@ -387,17 +406,201 @@ class ProjectController extends Controller
 
     public function destroy(Project $project): RedirectResponse
     {
-        // Clear associated import logs so the project's Excel file can be re-imported cleanly
-        $legacyLog = $project->resolveLatestImportLog();
-        $project->importLogs()->delete();
-        if ($legacyLog && $legacyLog->exists) {
-            $legacyLog->delete();
-        }
+        $projectId = $project->id;
+        $projectName = $project->name;
+        $archivedBeneficiariesCount = 0;
+        $keptActiveCount = 0;
+        $archivedEnrollmentsCount = 0;
 
-        $project->delete();
+        DB::transaction(function () use ($project, &$archivedBeneficiariesCount, &$keptActiveCount, &$archivedEnrollmentsCount): void {
+            $projectBeneficiaryIds = $project->beneficiaryPrograms()
+                ->distinct()
+                ->pluck('beneficiary_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            // Soft-delete all active enrollments linked to this project
+            $archivedEnrollmentsCount = $project->beneficiaryPrograms()->delete();
+
+            if (! empty($projectBeneficiaryIds)) {
+                // Safeguard: keep returning beneficiaries active if they still belong to another active project/enrollment
+                $sharedBeneficiaryIds = BeneficiaryProgram::query()
+                    ->whereIn('beneficiary_id', $projectBeneficiaryIds)
+                    ->distinct()
+                    ->pluck('beneficiary_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+
+                $exclusiveBeneficiaryIds = array_values(array_diff($projectBeneficiaryIds, $sharedBeneficiaryIds));
+                $keptActiveCount = count($sharedBeneficiaryIds);
+
+                if (! empty($exclusiveBeneficiaryIds)) {
+                    $archivedBeneficiariesCount = Beneficiary::whereIn('id', $exclusiveBeneficiaryIds)->delete();
+                }
+            }
+
+            // Soft-delete the project (ImportLogs remain linked for restore, while duplicate-file check sees project as inactive)
+            $project->delete();
+        });
+
+        AuditLog::log([
+            'action' => 'archive',
+            'model_type' => Project::class,
+            'model_id' => $projectId,
+            'description' => "Archived project '{$projectName}' ({$archivedEnrollmentsCount} enrollment(s) archived, {$archivedBeneficiariesCount} exclusive beneficiary(ies) archived, {$keptActiveCount} returning beneficiary(ies) kept active)",
+        ]);
+
+        $details = [];
+        if ($archivedBeneficiariesCount > 0) {
+            $details[] = "{$archivedBeneficiariesCount} exclusive beneficiary record(s) moved to Archives";
+        }
+        if ($keptActiveCount > 0) {
+            $details[] = "{$keptActiveCount} returning beneficiary record(s) kept active in other project(s)";
+        }
+        $detailSuffix = ! empty($details) ? ' ('.implode('; ', $details).')' : '';
 
         return redirect()->route('projects.index')
-            ->with('success', 'Project deleted. Its beneficiaries were kept as unassigned, and its Excel file can now be re-imported.');
+            ->with('success', "Project '{$projectName}' moved to Archives{$detailSuffix}. You can restore or permanently delete it in Archives, and its Excel file can now be re-imported.");
+    }
+
+    /**
+     * Restore a soft-deleted project along with its archived enrollments and exclusive beneficiaries.
+     */
+    public function restore(int|string $id): RedirectResponse
+    {
+        $project = Project::onlyTrashed()->findOrFail($id);
+        $projectName = $project->name;
+        $restoredEnrollmentsCount = 0;
+        $restoredBeneficiaryIds = [];
+
+        DB::transaction(function () use ($project, &$restoredEnrollmentsCount, &$restoredBeneficiaryIds): void {
+            $project->restore();
+
+            $trashedBeneficiaryIds = BeneficiaryProgram::onlyTrashed()
+                ->where('project_id', $project->id)
+                ->distinct()
+                ->pluck('beneficiary_id')
+                ->map(fn ($beneficiaryId) => (int) $beneficiaryId)
+                ->all();
+
+            $restoredEnrollmentsCount = BeneficiaryProgram::onlyTrashed()
+                ->where('project_id', $project->id)
+                ->restore();
+
+            if (! empty($trashedBeneficiaryIds)) {
+                $restoredBeneficiaryIds = Beneficiary::onlyTrashed()
+                    ->whereIn('id', $trashedBeneficiaryIds)
+                    ->pluck('id')
+                    ->map(fn ($beneficiaryId) => (int) $beneficiaryId)
+                    ->all();
+
+                if (! empty($restoredBeneficiaryIds)) {
+                    Beneficiary::onlyTrashed()->whereIn('id', $restoredBeneficiaryIds)->restore();
+                }
+            }
+        });
+
+        $flaggedCount = 0;
+        if (! empty($restoredBeneficiaryIds)) {
+            $scan = $this->duplicateService->scanBeneficiariesForDuplicates($restoredBeneficiaryIds);
+            $flaggedCount = $scan['new_flags'] + $scan['updated_flags'];
+        }
+
+        $restoredBeneficiariesCount = count($restoredBeneficiaryIds);
+
+        AuditLog::log([
+            'action' => 'restore',
+            'model_type' => Project::class,
+            'model_id' => $project->id,
+            'description' => "Restored archived project '{$projectName}' ({$restoredEnrollmentsCount} enrollment(s) and {$restoredBeneficiariesCount} beneficiary(ies) restored)".($flaggedCount > 0 ? " ({$flaggedCount} duplicate flag(s) detected)" : ''),
+        ]);
+
+        $message = "Project '{$projectName}' restored successfully ({$restoredBeneficiariesCount} archived beneficiary record(s) and {$restoredEnrollmentsCount} enrollment link(s) restored).";
+        if ($flaggedCount > 0) {
+            $message .= " {$flaggedCount} duplicate flag(s) detected and queued in Duplicate Flags.";
+        }
+
+        return redirect()->route('beneficiaries.archived', ['tab' => 'projects'])
+            ->with('success', $message);
+    }
+
+    /**
+     * Permanently delete a soft-deleted project, its enrollment links, import logs,
+     * and any archived beneficiaries who belong exclusively to it.
+     */
+    public function forceDelete(int|string $id): RedirectResponse
+    {
+        $project = Project::onlyTrashed()->findOrFail($id);
+        $projectId = $project->id;
+        $projectName = $project->name;
+        $purgedBeneficiariesCount = 0;
+        $keptSharedCount = 0;
+        $purgedEnrollmentsCount = 0;
+
+        DB::transaction(function () use ($project, &$purgedBeneficiariesCount, &$keptSharedCount, &$purgedEnrollmentsCount): void {
+            $projectBeneficiaryIds = BeneficiaryProgram::withTrashed()
+                ->where('project_id', $project->id)
+                ->distinct()
+                ->pluck('beneficiary_id')
+                ->map(fn ($beneficiaryId) => (int) $beneficiaryId)
+                ->all();
+
+            // Permanently remove all enrollment links belonging to this deleted project
+            $purgedEnrollmentsCount = BeneficiaryProgram::withTrashed()
+                ->where('project_id', $project->id)
+                ->forceDelete();
+
+            if (! empty($projectBeneficiaryIds)) {
+                // Safeguard: preserve beneficiaries who still have enrollments in other active or archived projects
+                $stillLinkedIds = BeneficiaryProgram::withTrashed()
+                    ->whereIn('beneficiary_id', $projectBeneficiaryIds)
+                    ->distinct()
+                    ->pluck('beneficiary_id')
+                    ->map(fn ($beneficiaryId) => (int) $beneficiaryId)
+                    ->all();
+
+                $keptSharedCount = count($stillLinkedIds);
+                $exclusiveIds = array_values(array_diff($projectBeneficiaryIds, $stillLinkedIds));
+
+                if (! empty($exclusiveIds)) {
+                    $toPurge = Beneficiary::onlyTrashed()->whereIn('id', $exclusiveIds)->get();
+                    foreach ($toPurge as $beneficiary) {
+                        $beneficiary->duplicateFlags()->delete();
+                        $beneficiary->matchedDuplicateFlags()->delete();
+                        $beneficiary->forceDelete();
+                    }
+                    $purgedBeneficiariesCount = $toPurge->count();
+                }
+            }
+
+            if (Beneficiary::withTrashed()->count() === 0) {
+                DuplicateFlag::query()->delete();
+            }
+
+            // Clear associated import logs so the project's Excel file can be re-imported cleanly
+            $legacyLog = $project->resolveLatestImportLog();
+            $project->importLogs()->delete();
+            if ($legacyLog && $legacyLog->exists) {
+                $legacyLog->delete();
+            }
+
+            $project->forceDelete();
+        });
+
+        AuditLog::log([
+            'action' => 'permanent_delete',
+            'model_type' => Project::class,
+            'model_id' => $projectId,
+            'description' => "Permanently deleted archived project '{$projectName}' ({$purgedEnrollmentsCount} enrollment(s) and {$purgedBeneficiariesCount} exclusive beneficiary(ies) purged; {$keptSharedCount} shared beneficiary(ies) preserved)",
+        ]);
+
+        $message = "Project '{$projectName}' and {$purgedBeneficiariesCount} exclusive archived beneficiary record(s) have been permanently deleted.";
+        if ($keptSharedCount > 0) {
+            $message .= " {$keptSharedCount} shared beneficiary record(s) in other project(s) were preserved.";
+        }
+
+        return redirect()->route('beneficiaries.archived', ['tab' => 'projects'])
+            ->with('success', $message);
     }
 
     /**

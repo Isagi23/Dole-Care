@@ -230,5 +230,45 @@
             </div>
         @endif
     </div>
+
+    {{-- 6. Full Offline Database Backup (.sql.gz) --}}
+    <div class="mt-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
+        <div class="flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-800 font-bold shadow-2xs">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Full Database Backup (.sql.gz)</h3>
+                    <p class="text-xs text-slate-500 font-semibold">Create a complete offline backup of all tables (beneficiaries, projects, users, roles, audit logs) for USB or external drive storage</p>
+                </div>
+            </div>
+            <form action="{{ route('backups.database.create') }}" method="POST">
+                @csrf
+                <button type="submit" class="rounded-xl bg-blue-800 hover:bg-blue-900 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition cursor-pointer whitespace-nowrap">
+                    Create Full Backup Now
+                </button>
+            </form>
+        </div>
+
+        @if(($dbBackups ?? collect())->isNotEmpty())
+            <div class="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+                @foreach($dbBackups as $backup)
+                    <div class="flex items-center justify-between bg-white px-4 py-2.5 text-xs">
+                        <div class="min-w-0">
+                            <p class="font-bold font-mono text-slate-900 truncate">{{ $backup['filename'] }}</p>
+                            <p class="text-[11px] text-slate-500 tabular-nums">{{ $backup['size_human'] }} &middot; Created {{ $backup['modified_at'] }}</p>
+                        </div>
+                        <a href="{{ route('backups.database.download', $backup['filename']) }}"
+                           class="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-extrabold text-blue-800 hover:bg-blue-100 transition">
+                            Download (.sql.gz)
+                        </a>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <p class="text-xs text-slate-500">No full database backups stored yet. Click <strong>Create Full Backup Now</strong> before major imports or deployments.</p>
+        @endif
+    </div>
 </div>
 @endsection

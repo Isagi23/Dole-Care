@@ -43,11 +43,27 @@
             </tr>
         </table>
         <div style="margin-top: 4px; font-size: 7px; color: #64748b;">
-            Generated on: <strong>{{ date('F d, Y h:i A') }}</strong> &nbsp;&bull;&nbsp; 
-            Total Beneficiaries: <strong>{{ $beneficiaries->count() }}</strong> &nbsp;&bull;&nbsp; 
+            Generated on: <strong>{{ date('F d, Y h:i A') }}</strong> &nbsp;&bull;&nbsp;
+            Total Beneficiaries Shown: <strong>{{ $beneficiaries->count() }}</strong>
+            @if(!empty($isTruncated))
+                of <strong>{{ number_format($totalFilteredCount ?? $beneficiaries->count()) }}</strong>
+            @endif
+            &nbsp;&bull;&nbsp;
             <span>Official DOLE Bukidnon Field Office Masterlist</span>
         </div>
     </div>
+
+    @if(!empty($isTruncated))
+        <div style="margin-bottom: 6px; padding: 5px 8px; background-color: #fffbeb; border: 1px solid #f59e0b; color: #92400e; font-size: 7.5px; font-weight: bold;">
+            NOTICE: PDF reports are limited to the first {{ $pdfLimit ?? 250 }} matching records for print performance ({{ number_format($totalFilteredCount) }} total matched). Please export to Excel (.xlsx) or CSV for the complete masterlist.
+        </div>
+    @endif
+
+    @if(!empty($maskPii))
+        <div style="margin-bottom: 6px; padding: 4px 8px; background-color: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; font-size: 7.5px; font-weight: bold;">
+            DATA PRIVACY NOTICE (RA 10173): Viewer export copy — Government ID and Contact Numbers are partially masked.
+        </div>
+    @endif
 
     <table>
         <thead>
@@ -96,8 +112,8 @@
                     <td>{{ $b->municipality }}</td>
                     <td>{{ $b->barangay }}</td>
                     <td>{{ $b->address ?: '—' }}</td>
-                    <td>{{ $b->government_id_number ?: '—' }}</td>
-                    <td>{{ $b->contact_number ?: '—' }}</td>
+                    <td>{{ !empty($maskPii) ? \App\Http\Controllers\ExportController::maskSensitiveValue($b->government_id_number, '—') : ($b->government_id_number ?: '—') }}</td>
+                    <td>{{ !empty($maskPii) ? \App\Http\Controllers\ExportController::maskSensitiveValue($b->contact_number, '—') : ($b->contact_number ?: '—') }}</td>
                     <td>
                         @php
                             $yearProjectLabel = \App\Exports\BeneficiariesExport::formatYearProjectLabel($b, false);

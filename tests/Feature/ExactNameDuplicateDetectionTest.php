@@ -63,11 +63,11 @@ test('exact first name and last name match scores minimum 75 even with different
     $result = $this->duplicateService->checkDuplicates($payload);
 
     expect($result['has_duplicates'])->toBeTrue();
-    expect($result['max_score'])->toBeGreaterThanOrEqual(75);
+    expect($result['max_score'])->toBe(30);
     expect($result['flags'])->not->toBeEmpty();
 
     $flag = $result['flags'][0];
-    expect($flag['match_score'])->toBeGreaterThanOrEqual(75);
+    expect($flag['match_score'])->toBe(30);
     expect($flag['is_exact_name_match'])->toBeTrue();
     expect($flag['matched_fields'])->toHaveKey('name');
     expect($flag['matched_fields'])->toHaveKey('same_name_alert');
@@ -162,7 +162,7 @@ test('bulk import duplicate scan creates DuplicateFlag and updates beneficiary p
 
     $flag = DuplicateFlag::where('beneficiary_id', $newBeneficiary->id)->first();
     expect($flag)->not->toBeNull();
-    expect($flag->match_score)->toBeGreaterThanOrEqual(75);
+    expect($flag->match_score)->toBe(30);
     expect($flag->status)->toBe('pending');
     expect($flag->matched_beneficiary_id)->toBe($existing->id);
 });
@@ -200,9 +200,9 @@ test('trailing punctuation name variations trigger duplicate match with minimum 
     $result = $this->duplicateService->checkDuplicates($payload);
 
     expect($result['has_duplicates'])->toBeTrue();
-    expect($result['max_score'])->toBeGreaterThanOrEqual(75);
+    expect($result['max_score'])->toBe(30);
     expect($result['flags'][0]['is_exact_name_match'])->toBeTrue();
-    expect($result['flags'][0]['match_score'])->toBeGreaterThanOrEqual(75);
+    expect($result['flags'][0]['match_score'])->toBe(30);
     expect($result['flags'][0]['matched_fields'])->toHaveKey('same_name_alert');
 });
 
@@ -288,17 +288,18 @@ test('first name token soundex, near birthdate typo, and location surname bonus 
 
     $result = $this->duplicateService->checkDuplicates($payload);
 
+    // First (5) + Last (20) + Near DOB (10) + Same Muni (5) = 40
     expect($result['has_duplicates'])->toBeTrue();
-    expect($result['max_score'])->toBeGreaterThanOrEqual(75);
+    expect($result['max_score'])->toBe(40);
     expect($result['flags'])->not->toBeEmpty();
 
     $flag = $result['flags'][0];
-    expect($flag['match_score'])->toBeGreaterThanOrEqual(75);
-    expect($flag['matched_fields'])->toHaveKey('name');
-    expect($flag['matched_fields']['name'])->toContain('35 pts');
+    expect($flag['match_score'])->toBe(40);
+    expect($flag['matched_fields'])->toHaveKey('first_name');
+    expect($flag['matched_fields'])->toHaveKey('last_name');
     expect($flag['matched_fields'])->toHaveKey('dob');
-    expect($flag['matched_fields']['dob'])->toContain('Near Birthdate Match');
-    expect($flag['matched_fields']['dob'])->toContain('20 pts');
+    expect($flag['matched_fields']['dob'])->toContain('Near Birthdate match');
+    expect($flag['matched_fields']['dob'])->toContain('10/20 pts');
 
     // Create the duplicate flag and verify profile show does NOT show 'Clean Beneficiary Record'
     $newBeneficiary = Beneficiary::create([

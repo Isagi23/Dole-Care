@@ -140,7 +140,8 @@ test('duplicate resolution console calculates distinct count badges and filters 
     $response->assertOk();
     $counts = $response->viewData('counts');
 
-    expect($counts['all'])->toBeGreaterThanOrEqual(5);
+    // Active Pending queue counts only the 3 pending flags (resolved + removed live in their own tabs)
+    expect($counts['all'])->toBe(3);
     expect($counts['first_name'])->toBeGreaterThanOrEqual(1);
     expect($counts['surname'])->toBeGreaterThanOrEqual(1);
     expect($counts['address'])->toBeGreaterThanOrEqual(1);

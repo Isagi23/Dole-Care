@@ -27,9 +27,11 @@ use Spatie\Permission\Traits\HasRoles;
     'approved_at',
     'rejection_reason',
     'must_reset_password',
+    'recovery_code_hash',
+    'recovery_code_expires_at',
     'last_activity_at',
 ])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'recovery_code_hash'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -65,6 +67,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'must_reset_password' => 'boolean',
             'approved_at' => 'datetime',
+            'recovery_code_expires_at' => 'datetime',
             'last_activity_at' => 'datetime',
         ];
     }

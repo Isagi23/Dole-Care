@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\AccountRequestStatusNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -26,17 +28,16 @@ class UserController extends Controller
             ->latest()
             ->get();
 
-        // Base staff query (Admin accounts and current user are intentionally excluded)
+        // Base staff query (only approved non-Admin accounts; pending & rejected requests are excluded)
         $baseQuery = User::query()
-            ->where('approval_status', '!=', User::APPROVAL_PENDING)
+            ->where('approval_status', User::APPROVAL_APPROVED)
             ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'Admin'))
             ->where('id', '!=', auth()->id());
 
         $statusCounts = [
             'all' => (clone $baseQuery)->count(),
-            'active' => (clone $baseQuery)->where('approval_status', User::APPROVAL_APPROVED)->where('is_active', true)->count(),
-            'deactivated' => (clone $baseQuery)->where('approval_status', User::APPROVAL_APPROVED)->where('is_active', false)->count(),
-            'rejected' => (clone $baseQuery)->where('approval_status', User::APPROVAL_REJECTED)->count(),
+            'active' => (clone $baseQuery)->where('is_active', true)->count(),
+            'deactivated' => (clone $baseQuery)->where('is_active', false)->count(),
         ];
 
         $query = (clone $baseQuery)->with('roles');
@@ -51,11 +52,9 @@ class UserController extends Controller
 
         $statusFilter = trim((string) $request->input('status', ''));
         if ($statusFilter === 'active') {
-            $query->where('approval_status', User::APPROVAL_APPROVED)->where('is_active', true);
+            $query->where('is_active', true);
         } elseif ($statusFilter === 'deactivated') {
-            $query->where('approval_status', User::APPROVAL_APPROVED)->where('is_active', false);
-        } elseif ($statusFilter === 'rejected') {
-            $query->where('approval_status', User::APPROVAL_REJECTED);
+            $query->where('is_active', false);
         }
 
         $sortField = (string) $request->input('sort', 'created_at');
@@ -153,6 +152,15 @@ class UserController extends Controller
             'description' => "Approved account request for {$user->name} ({$user->email}) as {$assignedRole}",
         ]);
 
+        try {
+            $user->notify(new AccountRequestStatusNotification(true, $assignedRole));
+        } catch (\Throwable $e) {
+            Log::warning('Account approval email notification skipped (offline or mail error)', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return redirect()->route('users.index')
             ->with('success', "Approved {$user->name} as {$assignedRole}. They can now sign in.");
     }
@@ -191,6 +199,15 @@ class UserController extends Controller
             'description' => "Declined account request for {$user->name} ({$user->email})".($reason ? " — Reason: {$reason}" : ''),
         ]);
 
+        try {
+            $user->notify(new AccountRequestStatusNotification(false, null, $reason));
+        } catch (\Throwable $e) {
+            Log::warning('Account rejection email notification skipped (offline or mail error)', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return redirect()->route('users.index')
             ->with('success', "Account request for {$user->name} has been rejected.");
     }
@@ -220,6 +237,119 @@ class UserController extends Controller
         ]);
 
         return redirect()->route('users.index')->with('success', "User {$user->name} has been {$status}.");
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        if ($user->hasRole('Admin') || $user->id === auth()->id()) {
+            abort(403, 'Administrator accounts cannot be modified from this page.');
+        }
+
+        if (! $user->isApproved()) {
+            abort(403, 'Only approved staff accounts can be edited.');
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'employee_id' => ['nullable', 'string', 'max:100', Rule::unique('users', 'employee_id')->ignore($user->id)],
+            'role' => ['required', Rule::in(self::APPROVABLE_ROLES), 'exists:roles,name'],
+        ]);
+
+        $previousRole = $user->roles->first()?->name ?? 'None';
+
+        $user->update([
+            'name' => trim($data['name']),
+            'email' => mb_strtolower(trim($data['email'])),
+            'employee_id' => trim((string) ($data['employee_id'] ?? '')) ?: null,
+            'requested_role' => $data['role'],
+        ]);
+
+        $user->syncRoles([$data['role']]);
+
+        AuditLog::log([
+            'action' => 'update',
+            'model_type' => User::class,
+            'model_id' => $user->id,
+            'description' => "Updated staff account {$user->name} ({$user->email}) — Role: {$previousRole} -> {$data['role']}",
+        ]);
+
+        return redirect()->route('users.index')
+            ->with('success', "Updated staff account for {$user->name} ({$data['role']}).");
+    }
+
+    /**
+     * Generate a single-use, 15-minute offline recovery code for an approved staff member.
+     * Works without internet/SMTP so staff can safely reset their own password in offline LAN setups.
+     */
+    public function generateRecoveryCode(User $user): RedirectResponse
+    {
+        if ($user->hasRole('Admin') || $user->id === auth()->id()) {
+            abort(403, 'Administrator accounts cannot have recovery codes generated here.');
+        }
+
+        if (! $user->isApproved() || ! $user->is_active) {
+            return redirect()->route('users.index')
+                ->with('warning', 'Recovery codes can only be issued for approved, active staff accounts.');
+        }
+
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $raw = '';
+        for ($i = 0; $i < 8; $i++) {
+            $raw .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+        $formattedCode = substr($raw, 0, 4).'-'.substr($raw, 4, 4);
+        $expiresAt = now()->addMinutes(15);
+
+        $user->forceFill([
+            'recovery_code_hash' => Hash::make($raw),
+            'recovery_code_expires_at' => $expiresAt,
+        ])->save();
+
+        AuditLog::log([
+            'action' => 'recovery_code_generated',
+            'model_type' => User::class,
+            'model_id' => $user->id,
+            'description' => "Issued 15-minute offline recovery code for {$user->name} ({$user->email})",
+        ]);
+
+        return redirect()->route('users.index')
+            ->with('generated_recovery_code', [
+                'user_name' => $user->name,
+                'email' => $user->email,
+                'code' => $formattedCode,
+                'expires_at' => $expiresAt->timezone(config('app.timezone'))->format('h:i A'),
+            ]);
+    }
+
+    public function destroy(User $user): RedirectResponse
+    {
+        if ($user->hasRole('Admin') || $user->id === auth()->id()) {
+            abort(403, 'Administrator accounts cannot be deleted.');
+        }
+
+        $name = $user->name;
+        $email = $user->email;
+        $id = $user->id;
+
+        $user->forceFill([
+            'is_active' => false,
+            'recovery_code_hash' => null,
+            'recovery_code_expires_at' => null,
+        ])->save();
+
+        $this->terminateUserSessions($user);
+        $user->delete();
+
+        AuditLog::log([
+            'action' => 'delete',
+            'model_type' => User::class,
+            'model_id' => $id,
+            'description' => "Removed staff account {$name} ({$email})",
+        ]);
+
+        return redirect()->route('users.index')
+            ->with('success', "Staff account for {$name} has been removed.");
     }
 
     private function terminateUserSessions(User $user): void

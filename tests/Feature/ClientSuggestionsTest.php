@@ -208,7 +208,7 @@ test('validator role is removed and only Admin, Encoder, and Viewer roles exist 
         ->post(route('users.store'), [
             'name' => 'Legacy Validator User',
             'email' => 'legacy.validator@dole-bukidnon.gov.ph',
-            'password' => 'password123',
+            'password' => 'Password@123',
             'role' => 'Validator',
         ])
         ->assertSessionHasErrors('role');

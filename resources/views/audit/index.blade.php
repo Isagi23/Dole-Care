@@ -6,7 +6,7 @@
 @section('content')
 {{-- Filter Toolbar --}}
 <div class="mb-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-    <form method="GET" action="{{ route('audit.index') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form method="GET" action="{{ route('audit.index') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <div>
             <label class="mb-1 block text-xs font-bold text-slate-700">Action Type</label>
             <select name="action" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-800 focus:outline-none shadow-2xs cursor-pointer">
@@ -28,17 +28,33 @@
         </div>
 
         <div>
+            <label class="mb-1 block text-xs font-bold text-slate-700">From Date</label>
+            <input type="date" name="date_from" value="{{ request('date_from') }}"
+                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-800 focus:outline-none shadow-2xs">
+        </div>
+
+        <div>
+            <label class="mb-1 block text-xs font-bold text-slate-700">To Date</label>
+            <input type="date" name="date_to" value="{{ request('date_to') }}"
+                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-800 focus:outline-none shadow-2xs">
+        </div>
+
+        <div>
             <label class="mb-1 block text-xs font-bold text-slate-700">Search Keywords</label>
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Search description..."
                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-900 focus:border-blue-800 focus:outline-none shadow-2xs">
         </div>
 
         <div class="flex items-end gap-2">
-            <button type="submit" class="flex-1 rounded-xl bg-blue-800 hover:bg-blue-900 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition cursor-pointer">
-                Filter Logs
+            <button type="submit" class="flex-1 rounded-xl bg-blue-800 hover:bg-blue-900 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition cursor-pointer">
+                Filter
             </button>
-            @if(request()->hasAny(['action', 'user_id', 'search']))
-                <a href="{{ route('audit.index') }}" class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition shadow-2xs">
+            <a href="{{ route('audit.export', request()->only(['action', 'user_id', 'date_from', 'date_to', 'search'])) }}"
+               class="rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-700 hover:text-white px-3 py-2 text-xs font-extrabold text-emerald-800 transition shadow-2xs whitespace-nowrap">
+                Export CSV
+            </a>
+            @if(request()->hasAny(['action', 'user_id', 'date_from', 'date_to', 'search']))
+                <a href="{{ route('audit.index') }}" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition shadow-2xs">
                     Reset
                 </a>
             @endif

@@ -7,14 +7,11 @@
 
     <title>@yield('title', 'Dashboard') — DOLE-CARE</title>
 
-    {{-- Official DOLE Favicon / Web Icon --}}
-    <link rel="icon" type="image/png" href="{{ asset('logo dole.png') }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('logo dole.png') }}">
-
-    {{-- Fonts --}}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    {{-- Official DOLE Favicon / Web Icon & Offline Desktop App Manifest --}}
+    <link rel="icon" type="image/png" href="{{ asset('dole-logo.png') }}">
+    <link rel="shortcut icon" type="image/png" href="{{ asset('dole-logo.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <meta name="theme-color" content="#1e3a8a">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')

@@ -34,6 +34,9 @@ Route::middleware('guest')->group(function () {
 
     Route::get('reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
     Route::post('reset-password', [ResetPasswordController::class, 'reset'])->middleware('throttle:password-reset-submit')->name('password.store');
+
+    Route::get('offline-reset', [ResetPasswordController::class, 'showOfflineForm'])->name('password.offline');
+    Route::post('offline-reset', [ResetPasswordController::class, 'resetWithRecoveryCode'])->middleware('throttle:password-reset-submit')->name('password.offline.store');
 });
 
 // Authenticated Routes
@@ -115,13 +118,17 @@ Route::middleware(['auth', 'track.activity', 'check.password.reset'])->group(fun
     Route::get('dilp/projects', [DilpProjectController::class, 'index'])->name('dilp.projects.index');
     Route::get('dilp/projects/{project}', [DilpProjectController::class, 'show'])->name('dilp.projects.show');
 
-    // Projects (browse: all roles; manage: Admin, Encoder)
+    // Projects (browse: all roles; manage: Admin, Encoder; permanent delete: Admin only)
     Route::middleware('role:Admin|Encoder')->group(function () {
         Route::get('projects/create', [ProjectController::class, 'create'])->name('projects.create');
         Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
         Route::get('projects/{project}/edit', [ProjectController::class, 'edit'])->name('projects.edit');
         Route::put('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::delete('projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
+        Route::post('projects/{id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
+    });
+    Route::middleware('role:Admin')->group(function () {
+        Route::delete('projects/{id}/force-delete', [ProjectController::class, 'forceDelete'])->name('projects.force-delete');
     });
     Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::get('projects/{project}/file-preview', [ProjectController::class, 'filePreview'])->name('projects.file-preview');
@@ -142,16 +149,22 @@ Route::middleware(['auth', 'track.activity', 'check.password.reset'])->group(fun
     Route::middleware('role:Admin')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
         Route::post('users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
         Route::post('users/{user}/reject', [UserController::class, 'reject'])->name('users.reject');
         Route::post('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
+        Route::post('users/{user}/recovery-code', [UserController::class, 'generateRecoveryCode'])->name('users.recovery-code');
 
         Route::get('audit-logs', [AuditController::class, 'index'])->name('audit.index');
+        Route::get('audit-logs/export', [AuditController::class, 'exportCsv'])->name('audit.export');
 
         Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('settings', [SettingController::class, 'update'])->name('settings.update');
         Route::post('archives/yearly', [SettingController::class, 'createYearlyArchive'])->name('archives.yearly.create');
         Route::get('archives/yearly/{filename}', [SettingController::class, 'downloadYearlyArchive'])->name('archives.yearly.download');
         Route::post('archives/prune-logs', [SettingController::class, 'pruneImportLogs'])->name('archives.prune-logs');
+        Route::post('backups/database', [SettingController::class, 'createDatabaseBackup'])->name('backups.database.create');
+        Route::get('backups/database/{filename}', [SettingController::class, 'downloadDatabaseBackup'])->name('backups.database.download');
     });
 });

@@ -208,7 +208,7 @@
                     TUPAD Projects ({{ $totalProjectsCount }})
                 </span>
             @else
-                <a href="{{ route('projects.index', request('search') ? ['search' => request('search')] : []) }}"
+                <a href="{{ route('projects.index', array_filter(['search' => request('search'), 'year' => request('year')], fn ($v) => filled($v))) }}"
                    class="rounded-xl px-3 py-1.5 text-xs font-extrabold transition {{ empty($selected) ? 'bg-blue-800 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
                     All Programs ({{ $totalProjectsCount }})
                 </a>
@@ -224,14 +224,21 @@
         {{-- Search Input Form + Per-Page Filter --}}
         <div class="flex flex-wrap items-center gap-3">
             @include('partials.per-page-select')
-            <form method="GET" action="{{ route('projects.index') }}" class="flex items-center gap-2">
+            <form method="GET" action="{{ route('projects.index') }}" class="flex flex-wrap items-center gap-2">
                 @if($selected)
                     <input type="hidden" name="program" value="{{ $selected->code }}">
                 @endif
                 @if(request()->filled('per_page'))
                     <input type="hidden" name="per_page" value="{{ request('per_page') }}">
                 @endif
-            <div class="relative w-full sm:w-72">
+            <select name="year" aria-label="Filter projects by year" onchange="this.form.submit()"
+                    class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-blue-700 focus:outline-none shadow-2xs cursor-pointer {{ request('year') ? 'border-blue-700 text-blue-900 bg-blue-50/50 ring-1 ring-blue-700' : '' }}">
+                <option value="">All Years</option>
+                @foreach($availableYears as $yr)
+                    <option value="{{ $yr }}" {{ (string) request('year') === (string) $yr ? 'selected' : '' }}>{{ $yr }}</option>
+                @endforeach
+            </select>
+            <div class="relative w-full sm:w-64">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
                 </div>
@@ -245,7 +252,7 @@
                 Filter
             </button>
 
-            @if(request('search') || request('program'))
+            @if(request()->hasAny(['search', 'program', 'year']))
                 <a href="{{ route('projects.index') }}"
                    class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
                    title="Reset all filters">
@@ -382,9 +389,9 @@
                     </a>
                     <form method="POST" action="{{ route('projects.destroy', $project) }}"
                           class="inline-flex items-center"
-                          data-confirm="Delete project &quot;{{ $project->name }}&quot;? Enrolled beneficiaries will remain in the database as unassigned."
-                          data-confirm-title="Delete Project"
-                          data-confirm-btn="Yes, Delete Project"
+                          data-confirm="Delete project &quot;{{ $project->name }}&quot;? The project and all beneficiaries exclusive to it will be moved to Archives (returning beneficiaries enrolled in other active projects will stay active). You can restore it anytime from Archives."
+                          data-confirm-title="Archive Project & Its Records"
+                          data-confirm-btn="Yes, Archive Project"
                           data-confirm-variant="danger">
                         @csrf
                         @method('DELETE')

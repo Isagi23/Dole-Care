@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\BeneficiariesExport;
 use App\Imports\BeneficiariesImport;
+use App\Jobs\ProcessBeneficiaryImportJob;
 use App\Models\Beneficiary;
 use App\Models\ImportLog;
 use App\Models\Program;
@@ -13,6 +14,7 @@ use App\Services\BeneficiaryImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
@@ -77,7 +79,7 @@ class ImportController extends Controller
         @set_time_limit(300);
 
         $request->validate([
-            'file' => ['required', 'file', 'max:20480'],
+            'file' => ['required', 'file', 'extensions:xlsx,xls,csv', 'mimes:xlsx,xls,csv,txt', 'max:51200'],
             'program_code' => ['nullable', 'string', 'in:TUPAD,SPES,DILP,GIP'],
         ]);
 
@@ -232,11 +234,17 @@ class ImportController extends Controller
                 'filename' => $originalName,
             ]);
         } catch (\Throwable $e) {
+            Log::warning('Spreadsheet preview failed', [
+                'filename' => $originalName,
+                'user_id' => auth()->id(),
+                'error' => $e->getMessage(),
+            ]);
+
             return response()->json([
                 'success' => false,
                 'format_valid' => false,
                 'missing_fields' => [],
-                'message' => 'Upload Failed: Unable to read the uploaded file ('.$e->getMessage().'). Please ensure it is a valid Excel (.xlsx, .xls) or CSV file using the official TUPAD template.',
+                'message' => 'Upload Failed: Unable to read the uploaded file. Please ensure it is a valid, uncorrupted Excel (.xlsx, .xls) or CSV file using the official TUPAD template.',
                 'detected_start_row' => null,
                 'detected_end_row' => null,
                 'total_rows_found' => 0,
@@ -251,7 +259,7 @@ class ImportController extends Controller
         @set_time_limit(300);
 
         $request->validate([
-            'file' => ['required', 'file', 'max:51200'],
+            'file' => ['required', 'file', 'extensions:xlsx,xls,csv', 'mimes:xlsx,xls,csv,txt', 'max:51200'],
             'program_code' => ['required', 'in:TUPAD,SPES,DILP,GIP'],
             'start_row' => ['nullable', 'integer', 'min:1'],
             'end_row' => ['nullable', 'integer', 'min:1'],
@@ -344,9 +352,15 @@ class ImportController extends Controller
                 );
             }
         } catch (\Throwable $e) {
+            Log::warning('Spreadsheet store validation failed', [
+                'filename' => $originalName,
+                'user_id' => auth()->id(),
+                'error' => $e->getMessage(),
+            ]);
+
             return back()->withInput()->with(
                 'error',
-                'Upload Failed: Unable to read the uploaded file ('.$e->getMessage().'). Please use the official TUPAD Excel/CSV template.'
+                'Upload Failed: Unable to read the uploaded file. Please ensure it is a valid, uncorrupted Excel (.xlsx, .xls) or CSV file using the official TUPAD template.'
             );
         }
 
@@ -396,6 +410,46 @@ class ImportController extends Controller
             $fullPath = storage_path('app/'.$filePath);
         }
 
+        $shouldQueueImport = (bool) config('app.import_queue_enabled', false);
+        $bulkThreshold = (int) SystemSetting::get('bulk_import_threshold', 600);
+        $validRowsCount = (int) ($contentCheck['valid_rows'] ?? 0);
+
+        if ($shouldQueueImport && ($bulkThreshold <= 0 || $validRowsCount >= $bulkThreshold)) {
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet);
+
+            $queuedLog = ImportLog::create([
+                'user_id' => $request->user()?->id,
+                'project_id' => $projectId,
+                'filename' => basename($fullPath),
+                'original_filename' => $originalName,
+                'file_hash' => $fileHash,
+                'content_hash' => $contentHash,
+                'status' => 'queued',
+                'total_rows' => $validRowsCount,
+                'imported_rows' => 0,
+                'failed_rows' => 0,
+                'error_log' => [],
+            ]);
+
+            ProcessBeneficiaryImportJob::dispatch(
+                $queuedLog->id,
+                $fullPath,
+                $originalName,
+                $fileHash,
+                $contentHash,
+                $programCode,
+                $request->filled('start_row') ? (int) $request->input('start_row') : null,
+                $requestedEndRow,
+                $projectId,
+                $availmentYear,
+                $request->user()?->id
+            );
+
+            return redirect()->route('import.show', $queuedLog)
+                ->with('success', "Large import ({$validRowsCount} rows) has been queued for background processing. Refresh this page shortly to view results.");
+        }
+
         try {
             $importer = new BeneficiariesImport(
                 $programCode,
@@ -420,8 +474,14 @@ class ImportController extends Controller
             return redirect()->route('import.show', $importLog)
                 ->with('success', "Successfully imported {$importLog->imported_rows} beneficiaries.");
         } catch (\Throwable $e) {
+            Log::error('Synchronous beneficiary import failed', [
+                'filename' => $originalName,
+                'user_id' => auth()->id(),
+                'error' => $e->getMessage(),
+            ]);
+
             return redirect()->route('import.index')
-                ->with('error', 'Import failed: '.$e->getMessage());
+                ->with('error', 'Import failed due to an unexpected file processing error. Please verify your template and try again.');
         }
     }
 

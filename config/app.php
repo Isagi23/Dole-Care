@@ -67,6 +67,8 @@ return [
 
     'timezone' => env('APP_TIMEZONE', 'Asia/Manila'),
 
+    'import_queue_enabled' => (bool) env('IMPORT_QUEUE_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

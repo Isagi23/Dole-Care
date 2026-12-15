@@ -60,6 +60,7 @@ class BeneficiaryController extends Controller
             ->orderByDesc('year')
             ->orderBy('name')
             ->get(['id', 'name', 'year', 'municipality']);
+        $availableYears = $this->resolveAvailableYears();
         $municipalities = Beneficiary::distinct()
             ->whereNotNull('municipality')
             ->where('municipality', '!=', '')
@@ -67,7 +68,7 @@ class BeneficiaryController extends Controller
             ->sort()
             ->values();
 
-        return view('beneficiaries.index', compact('beneficiaries', 'programs', 'projects', 'municipalities'));
+        return view('beneficiaries.index', compact('beneficiaries', 'programs', 'projects', 'availableYears', 'municipalities'));
     }
 
     /**
@@ -98,7 +99,18 @@ class BeneficiaryController extends Controller
             });
         }
 
-        // 2b. Filter by Project / Implementation
+        // 2b. Filter by Year (availment year or linked project year)
+        if ($year = trim((string) $request->input('year'))) {
+            if (ctype_digit($year)) {
+                $yearInt = (int) $year;
+                $query->whereHas('beneficiaryPrograms', function ($q) use ($yearInt) {
+                    $q->where('availment_year', $yearInt)
+                        ->orWhereHas('project', fn ($pq) => $pq->where('year', $yearInt));
+                });
+            }
+        }
+
+        // 2c. Filter by Project / Implementation
         if ($projectId = trim((string) $request->input('project_id'))) {
             if ($projectId === 'unassigned') {
                 $query->whereDoesntHave('beneficiaryPrograms', function ($q) {
@@ -939,25 +951,115 @@ class BeneficiaryController extends Controller
     }
 
     /**
-     * Dedicated Archives / Trash Page for soft-deleted beneficiaries.
+     * Dedicated Archives / Trash Page for soft-deleted beneficiaries and deleted projects.
      */
     public function archived(Request $request): View
     {
-        $query = $this->archivedFilterQuery($request)
-            ->with(['beneficiaryPrograms.program', 'creator']);
-
+        $activeTab = $request->input('tab') === 'projects' ? 'projects' : 'beneficiaries';
         $perPage = $this->resolvePerPage($request, 10);
-        $beneficiaries = $query->latest('deleted_at')->paginate($perPage)->withQueryString();
         $programs = Program::enabled()->get();
-        $municipalities = Beneficiary::onlyTrashed()
+        $enabledProgramIds = $programs->pluck('id');
+
+        $archivedBeneficiariesCount = Beneficiary::onlyTrashed()->count();
+        $archivedProjectsCount = Project::onlyTrashed()
+            ->whereIn('program_id', $enabledProgramIds)
+            ->count();
+
+        $beneficiaries = $this->archivedFilterQuery($request)
+            ->with([
+                'beneficiaryPrograms' => fn ($q) => $q->withTrashed()->with([
+                    'program',
+                    'project' => fn ($pq) => $pq->withTrashed()->select(['id', 'name', 'year', 'deleted_at']),
+                ]),
+                'creator',
+            ])
+            ->latest('deleted_at')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $archivedProjectsQuery = Project::onlyTrashed()
+            ->with('program')
+            ->withCount([
+                'beneficiaryPrograms as archived_enrollments_count' => fn ($q) => $q->withTrashed(),
+                'beneficiaryPrograms as archived_beneficiaries_count' => fn ($q) => $q->withTrashed()
+                    ->whereHas('beneficiary', fn ($bq) => $bq->onlyTrashed()),
+                'beneficiaryPrograms as kept_active_beneficiaries_count' => fn ($q) => $q->withTrashed()
+                    ->whereHas('beneficiary'),
+            ])
+            ->whereIn('program_id', $enabledProgramIds);
+
+        if ($activeTab === 'projects') {
+            if ($search = trim((string) $request->input('search'))) {
+                $archivedProjectsQuery->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('municipality', 'like', "%{$search}%")
+                        ->orWhere('implementation_type', 'like', "%{$search}%")
+                        ->orWhere('acp_partner_name', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%")
+                        ->orWhere('year', 'like', "%{$search}%");
+                });
+            }
+
+            if ($programCode = trim((string) $request->input('program'))) {
+                $archivedProjectsQuery->whereHas('program', fn ($q) => $q->where('code', $programCode));
+            }
+
+            if ($year = trim((string) $request->input('year'))) {
+                if (ctype_digit($year)) {
+                    $archivedProjectsQuery->where('year', (int) $year);
+                }
+            }
+
+            if ($municipality = trim((string) $request->input('municipality'))) {
+                $archivedProjectsQuery->where(function ($q) use ($municipality) {
+                    $q->where('municipality', $municipality)
+                        ->orWhereRaw('LOWER(TRIM(municipality)) = ?', [strtolower($municipality)]);
+                });
+            }
+        }
+
+        $archivedProjects = $archivedProjectsQuery
+            ->latest('deleted_at')
+            ->paginate($perPage, ['*'], 'projects_page')
+            ->withQueryString();
+
+        $projects = Project::withTrashed()
+            ->whereIn('program_id', $enabledProgramIds)
+            ->orderByDesc('year')
+            ->orderBy('name')
+            ->get(['id', 'name', 'year', 'municipality', 'deleted_at']);
+
+        $availableYears = $this->resolveAvailableYears(includeTrashed: true);
+
+        $beneficiaryMunicipalities = Beneficiary::onlyTrashed()
             ->distinct()
             ->whereNotNull('municipality')
             ->where('municipality', '!=', '')
-            ->pluck('municipality')
+            ->pluck('municipality');
+
+        $projectMunicipalities = Project::onlyTrashed()
+            ->whereIn('program_id', $enabledProgramIds)
+            ->distinct()
+            ->whereNotNull('municipality')
+            ->where('municipality', '!=', '')
+            ->pluck('municipality');
+
+        $municipalities = ($activeTab === 'projects' ? $projectMunicipalities : $beneficiaryMunicipalities)
+            ->unique()
             ->sort()
             ->values();
 
-        return view('beneficiaries.archived', compact('beneficiaries', 'programs', 'municipalities'));
+        return view('beneficiaries.archived', compact(
+            'activeTab',
+            'beneficiaries',
+            'archivedProjects',
+            'archivedBeneficiariesCount',
+            'archivedProjectsCount',
+            'programs',
+            'projects',
+            'availableYears',
+            'municipalities'
+        ));
     }
 
     /**
@@ -969,6 +1071,7 @@ class BeneficiaryController extends Controller
         $name = $beneficiary->full_name;
 
         $beneficiary->restore();
+        $this->restoreEnrollmentsForRestoredBeneficiaries([(int) $beneficiary->id]);
 
         $scan = $this->duplicateService->scanBeneficiariesForDuplicates([(int) $beneficiary->id]);
         $flaggedCount = $scan['new_flags'] + $scan['updated_flags'];
@@ -1000,6 +1103,10 @@ class BeneficiaryController extends Controller
             $count = ! empty($restoredIds)
                 ? Beneficiary::onlyTrashed()->whereIn('id', $restoredIds)->restore()
                 : 0;
+
+            if (! empty($restoredIds)) {
+                $this->restoreEnrollmentsForRestoredBeneficiaries($restoredIds);
+            }
 
             $scan = ! empty($restoredIds)
                 ? $this->duplicateService->scanBeneficiariesForDuplicates($restoredIds)
@@ -1036,6 +1143,10 @@ class BeneficiaryController extends Controller
             ? Beneficiary::onlyTrashed()->whereIn('id', $restoredIds)->restore()
             : 0;
 
+        if (! empty($restoredIds)) {
+            $this->restoreEnrollmentsForRestoredBeneficiaries($restoredIds);
+        }
+
         $scan = ! empty($restoredIds)
             ? $this->duplicateService->scanBeneficiariesForDuplicates($restoredIds)
             : ['new_flags' => 0, 'updated_flags' => 0];
@@ -1065,7 +1176,7 @@ class BeneficiaryController extends Controller
         $name = $beneficiary->full_name;
 
         // Delete dependent records first to maintain relational integrity
-        $beneficiary->beneficiaryPrograms()->delete();
+        $beneficiary->beneficiaryPrograms()->withTrashed()->forceDelete();
         $beneficiary->duplicateFlags()->delete();
         $beneficiary->matchedDuplicateFlags()->delete();
 
@@ -1144,9 +1255,33 @@ class BeneficiaryController extends Controller
         }
 
         if ($programCode = trim((string) $request->input('program'))) {
-            $query->whereHas('beneficiaryPrograms.program', function ($q) use ($programCode) {
-                $q->where('code', $programCode);
+            $query->whereHas('beneficiaryPrograms', function ($q) use ($programCode) {
+                $q->withTrashed()->whereHas('program', fn ($pq) => $pq->where('code', $programCode));
             });
+        }
+
+        if ($year = trim((string) $request->input('year'))) {
+            if (ctype_digit($year)) {
+                $yearInt = (int) $year;
+                $query->whereHas('beneficiaryPrograms', function ($q) use ($yearInt) {
+                    $q->withTrashed()->where(function ($sub) use ($yearInt) {
+                        $sub->where('availment_year', $yearInt)
+                            ->orWhereHas('project', fn ($pq) => $pq->withTrashed()->where('year', $yearInt));
+                    });
+                });
+            }
+        }
+
+        if ($projectId = trim((string) $request->input('project_id'))) {
+            if ($projectId === 'unassigned') {
+                $query->whereDoesntHave('beneficiaryPrograms', function ($q) {
+                    $q->withTrashed()->whereNotNull('project_id');
+                });
+            } elseif (ctype_digit($projectId)) {
+                $query->whereHas('beneficiaryPrograms', function ($q) use ($projectId) {
+                    $q->withTrashed()->where('project_id', (int) $projectId);
+                });
+            }
         }
 
         if ($municipality = trim((string) $request->input('municipality'))) {
@@ -1160,6 +1295,80 @@ class BeneficiaryController extends Controller
     }
 
     /**
+     * Collect distinct implementation/availment years for filter dropdowns.
+     *
+     * @return Collection<int, int>
+     */
+    private function resolveAvailableYears(bool $includeTrashed = false): Collection
+    {
+        $availmentQuery = $includeTrashed ? BeneficiaryProgram::withTrashed() : BeneficiaryProgram::query();
+        $availmentYears = $availmentQuery
+            ->whereNotNull('availment_year')
+            ->distinct()
+            ->pluck('availment_year');
+
+        $projectQuery = $includeTrashed ? Project::withTrashed() : Project::query();
+        $projectYears = $projectQuery
+            ->whereNotNull('year')
+            ->distinct()
+            ->pluck('year');
+
+        return $availmentYears
+            ->merge($projectYears)
+            ->map(fn ($y) => (int) $y)
+            ->filter(fn (int $y) => $y > 0)
+            ->unique()
+            ->sortDesc()
+            ->values();
+    }
+
+    /**
+     * When restoring individual beneficiaries from Archives, ensure they do not
+     * return to the active Masterlist without any active program record if their
+     * enrollments were archived alongside a deleted project.
+     *
+     * @param  array<int, int>  $beneficiaryIds
+     */
+    private function restoreEnrollmentsForRestoredBeneficiaries(array $beneficiaryIds): void
+    {
+        if (empty($beneficiaryIds)) {
+            return;
+        }
+
+        // First restore any trashed enrollments whose project is active or unassigned
+        BeneficiaryProgram::onlyTrashed()
+            ->whereIn('beneficiary_id', $beneficiaryIds)
+            ->where(function ($q) {
+                $q->whereNull('project_id')
+                    ->orWhereHas('project');
+            })
+            ->restore();
+
+        // For any restored beneficiary who still has zero active enrollments (because their project is still archived),
+        // restore their latest enrollment as unassigned so their program badge & history remain visible cleanly.
+        $hasActiveIds = BeneficiaryProgram::query()
+            ->whereIn('beneficiary_id', $beneficiaryIds)
+            ->distinct()
+            ->pluck('beneficiary_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $missingActiveIds = array_values(array_diff($beneficiaryIds, $hasActiveIds));
+        foreach ($missingActiveIds as $benId) {
+            $latestTrashed = BeneficiaryProgram::onlyTrashed()
+                ->where('beneficiary_id', $benId)
+                ->latest('id')
+                ->first();
+
+            if ($latestTrashed) {
+                $latestTrashed->project_id = null;
+                $latestTrashed->save();
+                $latestTrashed->restore();
+            }
+        }
+    }
+
+    /**
      * Force-delete a set of archived beneficiaries and their dependent records.
      *
      * @param  Collection<int, Beneficiary>  $beneficiaries
@@ -1168,7 +1377,7 @@ class BeneficiaryController extends Controller
     private function purgeArchivedBeneficiaries($beneficiaries): int
     {
         foreach ($beneficiaries as $beneficiary) {
-            $beneficiary->beneficiaryPrograms()->delete();
+            $beneficiary->beneficiaryPrograms()->withTrashed()->forceDelete();
             $beneficiary->duplicateFlags()->delete();
             $beneficiary->matchedDuplicateFlags()->delete();
             $beneficiary->forceDelete();

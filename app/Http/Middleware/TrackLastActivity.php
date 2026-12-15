@@ -40,7 +40,10 @@ class TrackLastActivity
                     ->with('warning', 'You have been logged out due to inactivity.');
             }
 
-            $user->update(['last_activity_at' => now()]);
+            // Throttle last_activity_at writes to once per minute to avoid write contention under concurrent staff load
+            if (! $lastActivity || $lastActivity->diffInSeconds(now()) >= 60) {
+                $user->update(['last_activity_at' => now()]);
+            }
         }
 
         return $next($request);

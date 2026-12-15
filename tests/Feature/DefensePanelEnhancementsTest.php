@@ -342,9 +342,9 @@ test('dashboard renders municipal breakdown datasets and risk indicator legend',
         ->assertSee('chartMunicipalDuplicates', false)
         ->assertSee('Duplication Risk Level', false)
         ->assertSee('100%', false)
-        ->assertSee('85%–99%', false)
-        ->assertSee('70%–84%', false)
-        ->assertSee('&lt;70%', false);
+        ->assertSee('80%–99%', false)
+        ->assertSee('55%–79%', false)
+        ->assertSee('&lt;55%', false);
 });
 
 /*

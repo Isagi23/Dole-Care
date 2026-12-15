@@ -14,7 +14,7 @@
          :class="sidebarOpen ? 'justify-between' : 'lg:justify-center lg:px-2'">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 overflow-hidden" :class="!sidebarOpen ? 'lg:justify-center' : ''">
             <div class="rounded-lg bg-white p-1 border border-slate-200 shadow-2xs shrink-0 flex items-center justify-center">
-                <img src="{{ asset('logo dole.png') }}" alt="DOLE Logo" class="h-8 w-8 object-contain bg-white">
+                <img src="{{ asset('dole-logo.png') }}" alt="DOLE Logo" class="h-8 w-8 object-contain bg-white">
             </div>
             <div :class="{'lg:hidden': !sidebarOpen}" class="transition-opacity whitespace-nowrap">
                 <h1 class="text-sm font-black leading-tight text-slate-900 tracking-tight">DOLE-CARE</h1>

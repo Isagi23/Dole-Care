@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Http\Controllers\ExportController;
 use App\Models\Beneficiary;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
@@ -49,7 +50,8 @@ class BeneficiariesExport extends DefaultValueBinder implements FromQuery, Shoul
      */
     public function __construct(
         protected Builder $query,
-        protected array $metadata = []
+        protected array $metadata = [],
+        protected bool $maskPii = false
     ) {}
 
     /**
@@ -83,10 +85,7 @@ class BeneficiariesExport extends DefaultValueBinder implements FromQuery, Shoul
      */
     public function drawings(): BaseDrawing|array
     {
-        $logoPath = public_path('logo dole.png');
-        if (! file_exists($logoPath)) {
-            $logoPath = public_path('dole-logo.png');
-        }
+        $logoPath = public_path('dole-logo.png');
 
         if (! file_exists($logoPath)) {
             return [];
@@ -109,13 +108,18 @@ class BeneficiariesExport extends DefaultValueBinder implements FromQuery, Shoul
     }
 
     /**
-     * Preserve leading zeros (e.g. 09xxxxxxxxx) and long numeric IDs as strings
-     * so Excel never drops zeros or converts values into scientific notation.
+     * Preserve leading zeros (e.g. 09xxxxxxxxx), long numeric IDs, and neutralize
+     * formula-injection prefixes (=, +, -, @) as explicit strings in Excel.
      */
     public function bindValue(Cell $cell, mixed $value): bool
     {
         if (is_string($value) && $value !== '') {
             $trimmed = trim($value);
+            if (preg_match('/^[=+\-@\t\r]/', $trimmed) === 1 && ! is_numeric($trimmed)) {
+                $cell->setValueExplicit("'".$trimmed, DataType::TYPE_STRING);
+
+                return true;
+            }
             if (preg_match('/^0\d+$/', $trimmed) || (is_numeric($trimmed) && strlen($trimmed) > 9)) {
                 $cell->setValueExplicit($trimmed, DataType::TYPE_STRING);
 
@@ -205,9 +209,15 @@ class BeneficiariesExport extends DefaultValueBinder implements FromQuery, Shoul
             $this->upper($province),
             $this->upper($district),
             $this->upper($beneficiary->government_id_type, 'N/A'),
-            $this->upper($beneficiary->government_id_number, 'N/A'),
-            $this->upper($beneficiary->contact_number, 'N/A'),
-            $this->upper($profile?->epayment_account_no, 'N/A'),
+            $this->maskPii
+                ? ExportController::maskSensitiveValue($beneficiary->government_id_number)
+                : $this->upper($beneficiary->government_id_number, 'N/A'),
+            $this->maskPii
+                ? ExportController::maskSensitiveValue($beneficiary->contact_number)
+                : $this->upper($beneficiary->contact_number, 'N/A'),
+            $this->maskPii
+                ? ExportController::maskSensitiveValue($profile?->epayment_account_no)
+                : $this->upper($profile?->epayment_account_no, 'N/A'),
             $this->upper($profile?->beneficiary_type),
             $this->upper($profile?->occupation),
             $this->upper($beneficiary->sex),

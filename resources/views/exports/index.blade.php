@@ -9,7 +9,7 @@
     <div class="mb-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 rounded-2xl border border-blue-700/50 bg-blue-800 p-5 sm:p-6 text-white shadow-sm relative overflow-hidden">
         <div class="flex items-center gap-3.5 relative z-10">
             <div class="rounded-2xl bg-white p-2 shadow-xs border border-white/20 shrink-0">
-                <img src="{{ asset('logo dole.png') }}" alt="DOLE Official Logo" class="h-10 w-10 sm:h-12 sm:w-12 object-contain bg-white">
+                <img src="{{ asset('dole-logo.png') }}" alt="DOLE Official Logo" class="h-10 w-10 sm:h-12 sm:w-12 object-contain bg-white">
             </div>
             <div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -80,24 +80,24 @@
                     </div>
                 </div>
                 <div class="flex items-start gap-3 rounded-xl border border-orange-200 bg-orange-50/60 p-3">
-                    <span class="inline-flex h-7 w-16 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-xs font-black text-white shadow-2xs">85%–99%</span>
+                    <span class="inline-flex h-7 w-16 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-xs font-black text-white shadow-2xs">80%–99%</span>
                     <div>
-                        <p class="font-extrabold text-orange-950">High Similarity Risk</p>
-                        <p class="text-[11px] text-orange-800 mt-0.5">Near-identical name spellings or birthdates.</p>
+                        <p class="font-extrabold text-orange-950">High Probability Duplicate</p>
+                        <p class="text-[11px] text-orange-800 mt-0.5">Core identity matches with minor typo, address, or ID variance.</p>
                     </div>
                 </div>
                 <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-                    <span class="inline-flex h-7 w-16 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-xs font-black text-white shadow-2xs">70%–84%</span>
+                    <span class="inline-flex h-7 w-16 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-xs font-black text-white shadow-2xs">55%–79%</span>
                     <div>
-                        <p class="font-extrabold text-amber-950">Moderate Risk</p>
-                        <p class="text-[11px] text-amber-800 mt-0.5">Partial field match or identical house number.</p>
+                        <p class="font-extrabold text-amber-950">Possible Duplicate</p>
+                        <p class="text-[11px] text-amber-800 mt-0.5">Partial core match — requires side-by-side review.</p>
                     </div>
                 </div>
                 <div class="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
-                    <span class="inline-flex h-7 w-12 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-xs font-black text-white shadow-2xs">&lt;70%</span>
+                    <span class="inline-flex h-7 w-12 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-xs font-black text-white shadow-2xs">&lt;55%</span>
                     <div>
-                        <p class="font-extrabold text-emerald-950">Low Risk / Distinct</p>
-                        <p class="text-[11px] text-emerald-800 mt-0.5">Distinct records with minimal collision overlap.</p>
+                        <p class="font-extrabold text-emerald-950">Low Match (Review)</p>
+                        <p class="text-[11px] text-emerald-800 mt-0.5">Distinct records, siblings, or household co-availment check.</p>
                     </div>
                 </div>
             </div>
@@ -172,28 +172,42 @@
                     <label for="export_risk_select" class="mb-1.5 block text-xs font-bold text-slate-800">Duplication Risk Level</label>
                     <select id="export_risk_select" name="risk_level" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs">
                         <option value="">All Risk Levels</option>
-                        <option value="exact" {{ request('risk_level') === 'exact' ? 'selected' : '' }}>Exact Duplicate (100% Match)</option>
-                        <option value="high" {{ request('risk_level') === 'high' ? 'selected' : '' }}>High Risk (85%–99% Match)</option>
-                        <option value="moderate" {{ request('risk_level') === 'moderate' ? 'selected' : '' }}>Moderate Risk (70%–84% Match)</option>
-                        <option value="low" {{ request('risk_level') === 'low' ? 'selected' : '' }}>Low Risk / Distinct (&lt; 70%)</option>
+                        <option value="exact" {{ request('risk_level') === 'exact' ? 'selected' : '' }}>Exact Duplicate (100%)</option>
+                        <option value="high" {{ request('risk_level') === 'high' ? 'selected' : '' }}>High Probability Duplicate (80%–99%)</option>
+                        <option value="moderate" {{ request('risk_level') === 'moderate' ? 'selected' : '' }}>Possible Duplicate (55%–79%)</option>
+                        <option value="low" {{ request('risk_level') === 'low' ? 'selected' : '' }}>Low Match / Review (&lt; 55%)</option>
                         <option value="clean" {{ request('risk_level') === 'clean' ? 'selected' : '' }}>Clean Records (No Duplicate Flags)</option>
                     </select>
                 </div>
 
-                {{-- 6. Implementation / Program Filter --}}
-                @if(\App\Models\Program::isTupadOnly())
+                {{-- 6. Year Filter --}}
                 <div>
-                    <label for="export_project_select" class="mb-1.5 block text-xs font-bold text-slate-800">TUPAD Implementation</label>
-                    <select id="export_project_select" name="project_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs">
-                        <option value="">All Implementations</option>
-                        @foreach($projects as $proj)
-                            <option value="{{ $proj->id }}" {{ (string) request('project_id') === (string) $proj->id ? 'selected' : '' }}>
-                                {{ $proj->name }}{{ $proj->municipality ? ' — '.$proj->municipality : '' }}{{ $proj->year ? ' ('.$proj->year.')' : '' }}
+                    <label for="export_year_select" class="mb-1.5 block text-xs font-bold text-slate-800">Implementation Year</label>
+                    <select id="export_year_select" name="year" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs">
+                        <option value="">All Years</option>
+                        @foreach($availableYears as $yr)
+                            <option value="{{ $yr }}" {{ (string) request('year') === (string) $yr ? 'selected' : '' }}>
+                                {{ $yr }}
                             </option>
                         @endforeach
                     </select>
                 </div>
-                @else
+
+                {{-- 7. Project Implementation Filter --}}
+                <div>
+                    <label for="export_project_select" class="mb-1.5 block text-xs font-bold text-slate-800">Project Implementation</label>
+                    <select id="export_project_select" name="project_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs">
+                        <option value="">All Implementations</option>
+                        <option value="unassigned" {{ request('project_id') === 'unassigned' ? 'selected' : '' }}>Unassigned to Project</option>
+                        @foreach($projects as $proj)
+                            <option value="{{ $proj->id }}" {{ (string) request('project_id') === (string) $proj->id ? 'selected' : '' }}>
+                                {{ $proj->year ? $proj->year . ' — ' : '' }}{{ $proj->name }}{{ $proj->municipality ? ' (' . $proj->municipality . ')' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                @if(!\App\Models\Program::isTupadOnly())
                 <div>
                     <label for="export_program_select" class="mb-1.5 block text-xs font-bold text-slate-800">Program</label>
                     <select id="export_program_select" name="program" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 focus:border-blue-700 focus:outline-none shadow-2xs">
@@ -237,7 +251,7 @@
                         </svg>
                         <span>Apply Filters &amp; Preview</span>
                     </button>
-                    @if(request()->hasAny(['sex', 'municipality', 'barangay', 'age_range', 'risk_level', 'program', 'project_id', 'search', 'date_from', 'date_to']))
+                    @if(request()->hasAny(['sex', 'municipality', 'barangay', 'age_range', 'risk_level', 'program', 'year', 'project_id', 'search', 'date_from', 'date_to']))
                         <a href="{{ route('reports.index') }}" class="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs">
                             Reset All Filters
                         </a>
@@ -295,11 +309,11 @@
         </a>
         <a href="{{ route('reports.index', array_merge(\Illuminate\Support\Arr::except($activeReportQuery, ['page']), ['risk_level' => 'high'])) }}"
            class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs {{ $currentRisk === 'high' ? 'bg-orange-500 text-white' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50' }}">
-            <span>High Risk (85%–99%)</span>
+            <span>High Probability (80%–99%)</span>
         </a>
         <a href="{{ route('reports.index', array_merge(\Illuminate\Support\Arr::except($activeReportQuery, ['page']), ['risk_level' => 'moderate'])) }}"
            class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs {{ $currentRisk === 'moderate' ? 'bg-amber-500 text-white' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50' }}">
-            <span>Moderate (70%–84%)</span>
+            <span>Possible (55%–79%)</span>
         </a>
         <a href="{{ route('reports.index', array_merge(\Illuminate\Support\Arr::except($activeReportQuery, ['page']), ['risk_level' => 'clean'])) }}"
            class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs {{ $currentRisk === 'clean' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50' }}">

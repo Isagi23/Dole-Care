@@ -78,7 +78,7 @@ class BeneficiariesImport implements ToCollection, WithChunkReading
      *
      * @throws Exception
      */
-    public function import(string $filePath, ?string $originalFilename = null, ?string $fileHash = null, ?Spreadsheet $preloadedSpreadsheet = null, ?string $contentHash = null): ImportLog
+    public function import(string $filePath, ?string $originalFilename = null, ?string $fileHash = null, ?Spreadsheet $preloadedSpreadsheet = null, ?string $contentHash = null, ?ImportLog $existingImportLog = null): ImportLog
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(300);
@@ -87,19 +87,28 @@ class BeneficiariesImport implements ToCollection, WithChunkReading
         $resolvedOriginalName = $originalFilename ?: $fileName;
         $resolvedHash = $fileHash ?: (is_readable($filePath) ? (hash_file('sha256', $filePath) ?: null) : null);
 
-        $importLog = ImportLog::create([
-            'user_id' => auth()->id(),
-            'project_id' => $this->projectId,
-            'filename' => $fileName,
-            'original_filename' => $resolvedOriginalName,
-            'file_hash' => $resolvedHash,
-            'content_hash' => $contentHash,
-            'status' => 'processing',
-            'total_rows' => 0,
-            'imported_rows' => 0,
-            'failed_rows' => 0,
-            'error_log' => [],
-        ]);
+        if ($existingImportLog !== null) {
+            $existingImportLog->update([
+                'status' => 'processing',
+                'file_hash' => $resolvedHash ?? $existingImportLog->file_hash,
+                'content_hash' => $contentHash ?? $existingImportLog->content_hash,
+            ]);
+            $importLog = $existingImportLog->fresh();
+        } else {
+            $importLog = ImportLog::create([
+                'user_id' => auth()->id(),
+                'project_id' => $this->projectId,
+                'filename' => $fileName,
+                'original_filename' => $resolvedOriginalName,
+                'file_hash' => $resolvedHash,
+                'content_hash' => $contentHash,
+                'status' => 'processing',
+                'total_rows' => 0,
+                'imported_rows' => 0,
+                'failed_rows' => 0,
+                'error_log' => [],
+            ]);
+        }
 
         $program = Program::where('code', $this->programCode)->first();
         if (! $program) {

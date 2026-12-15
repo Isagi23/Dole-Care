@@ -25,6 +25,28 @@ class DuplicateDetectionService
     ];
 
     /**
+     * Official 100-point weighted duplicate detection rubric (Full / Half / Zero).
+     * Core Identity (80 pts): Last Name (20), Middle Name (20), Birthdate (20), Gov ID (20).
+     * Supporting (20 pts): First Name (10), Address (10).
+     *
+     * @var array<string, array{label: string, max: int, group: string}>
+     */
+    public const SCORING_WEIGHTS = [
+        'last_name' => ['label' => 'Last Name', 'max' => 20, 'group' => 'core'],
+        'middle_name' => ['label' => 'Middle Name', 'max' => 20, 'group' => 'core'],
+        'dob' => ['label' => 'Birthdate (B-Day)', 'max' => 20, 'group' => 'core'],
+        'gov_id' => ['label' => 'Gov ID', 'max' => 20, 'group' => 'core'],
+        'first_name' => ['label' => 'First Name', 'max' => 10, 'group' => 'supporting'],
+        'address' => ['label' => 'Address', 'max' => 10, 'group' => 'supporting'],
+    ];
+
+    public const BAND_EXACT_MIN = 100;
+
+    public const BAND_HIGH_MIN = 80;
+
+    public const BAND_POSSIBLE_MIN = 55;
+
+    /**
      * Check a proposed beneficiary payload against existing records in the database.
      * Detects both identity duplicates AND cross-program eligibility conflicts.
      *
@@ -64,7 +86,7 @@ class DuplicateDetectionService
         $cleanInputFirst = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($inputFirstName)));
 
         $inputDob = isset($data['date_of_birth']) ? date('Y-m-d', strtotime($data['date_of_birth'])) : null;
-        $inputGovId = ! empty($data['government_id_number']) ? preg_replace('/[^a-zA-Z0-9]/', '', $data['government_id_number']) : null;
+        $inputGovId = self::normalizeGovId($data['government_id_number'] ?? null);
         $inputContact = ! empty($data['contact_number']) ? preg_replace('/[^0-9]/', '', $data['contact_number']) : null;
         $inputMuni = mb_strtolower(trim($data['municipality'] ?? ''));
         $inputBrgy = mb_strtolower(trim($data['barangay'] ?? ''));
@@ -72,17 +94,17 @@ class DuplicateDetectionService
         $inputProgramCode = strtoupper($data['program_code'] ?? '');
         $inputYear = (int) ($data['availment_year'] ?? date('Y'));
 
-        $threshold = (int) SystemSetting::get('duplicate_threshold', 70);
+        $threshold = (int) SystemSetting::get('duplicate_threshold', self::BAND_POSSIBLE_MIN);
+        $effectiveThreshold = min($threshold, self::BAND_POSSIBLE_MIN);
         $enableDobCheck = SystemSetting::get('enable_exact_dob_check', '1') === '1';
         $enableGovIdCheck = SystemSetting::get('enable_gov_id_check', '1') === '1';
 
         [$inputBaseFirst, $inputBaseLast, $inputSuffix] = self::extractBaseNameAndSuffix($inputFirstName, $inputLastName, (string) ($data['extension_name'] ?? ''));
 
         foreach ($candidates as $candidate) {
-            $score = 0;
             $matchedFields = [];
+            $scoreBreakdown = [];
 
-            // 1. Name Match (Up to 40 pts)
             $candLastName = self::normalizeNameString($candidate->last_name ?? '');
             $candFirstName = self::normalizeNameString($candidate->first_name ?? '');
             $candMiddleName = self::normalizeNameString($candidate->middle_name ?? '');
@@ -90,53 +112,113 @@ class DuplicateDetectionService
             $cleanCandLast = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($candLastName)));
             $cleanCandFirst = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($candFirstName)));
 
-            [$candBaseFirst, $candBaseLast, $candSuffix] = self::extractBaseNameAndSuffix($candFirstName, $candLastName);
+            [$candBaseFirst, $candBaseLast, $candSuffix] = self::extractBaseNameAndSuffix($candFirstName, $candLastName, (string) ($candidate->suffix ?? ''));
+
+            // -----------------------------------------------------------------
+            // 1. First Name (max 10 pts) & Last Name (max 20 pts)
+            // -----------------------------------------------------------------
+            $firstNameScore = 0;
+            $firstNameReason = null;
+            $lastNameScore = 0;
+            $lastNameReason = null;
 
             $isExactNameMatch = false;
             $hasSuffixMismatch = false;
             $isTransposedNameMatch = false;
             $isCompoundSurnameMatch = false;
-            $nameScore = 0;
+            $isPrimaryTokenMatch = false;
 
-            if (
-                (! empty($inputLastName) && ! empty($candLastName) && $inputLastName === $candLastName && ! empty($inputFirstName) && ! empty($candFirstName) && $inputFirstName === $candFirstName) ||
-                (! empty($cleanInputLast) && ! empty($cleanCandLast) && $cleanInputLast === $cleanCandLast && ! empty($cleanInputFirst) && ! empty($cleanCandFirst) && $cleanInputFirst === $cleanCandFirst)
-            ) {
-                if ($inputSuffix !== $candSuffix) {
-                    $hasSuffixMismatch = true;
-                    $nameScore = 36;
-                    $matchedFields['name'] = 'Same Name with Missing/Different Suffix (Jr./Sr./III) (36 pts)';
-                } else {
-                    $isExactNameMatch = true;
-                    $nameScore = 40;
-                    $matchedFields['name'] = 'Exact name match (40 pts)';
-                }
-            } elseif (
-                ! empty($inputBaseFirst) && ! empty($candBaseFirst) && $inputBaseFirst === $candBaseFirst &&
-                ! empty($inputBaseLast) && ! empty($candBaseLast) && $inputBaseLast === $candBaseLast &&
-                $inputSuffix !== $candSuffix
-            ) {
-                $hasSuffixMismatch = true;
-                $nameScore = 36;
-                $matchedFields['name'] = 'Same Name with Missing/Different Suffix (Jr./Sr./III) (36 pts)';
-            } elseif (
-                // Transposed First & Last Names (e.g., Cruz, Juan vs Juan, Cruz or Cruz, Juan Dela vs Juan, Cruz Dela)
-                ((! empty($cleanInputLast) && ! empty($cleanCandFirst) && $cleanInputLast === $cleanCandFirst) &&
-                 (! empty($cleanInputFirst) && ! empty($cleanCandLast) && $cleanInputFirst === $cleanCandLast))
-                ||
-                ((! empty($cleanInputLast) && ! empty($candFirstName) && (explode(' ', $candFirstName)[0] === $inputLastName || str_contains($candFirstName, $inputLastName))) &&
-                 (! empty($cleanCandLast) && ! empty($inputFirstName) && (explode(' ', $inputFirstName)[0] === $candLastName || str_contains($inputFirstName, $candLastName))))
-            ) {
+            $inputFirstTokens = array_values(array_filter(preg_split('/\s+/', $inputFirstName, -1, PREG_SPLIT_NO_EMPTY)));
+            $candFirstTokens = array_values(array_filter(preg_split('/\s+/', $candFirstName, -1, PREG_SPLIT_NO_EMPTY)));
+            $cleanPrimaryIn = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($inputFirstTokens[0] ?? '')));
+            $cleanPrimaryCand = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($candFirstTokens[0] ?? '')));
+
+            $lastLev = (! empty($cleanInputLast) && ! empty($cleanCandLast)) ? levenshtein($cleanInputLast, $cleanCandLast) : 99;
+            $lastMetaMatch = (! empty($cleanInputLast) && ! empty($cleanCandLast)) &&
+                (metaphone($cleanInputLast) === metaphone($cleanCandLast) || soundex($cleanInputLast) === soundex($cleanCandLast));
+
+            $isTransposedSwap = (
+                (! empty($cleanInputLast) && ! empty($cleanCandFirst) && $cleanInputLast === $cleanCandFirst) &&
+                (! empty($cleanInputFirst) && ! empty($cleanCandLast) && $cleanInputFirst === $cleanCandLast)
+            ) || (
+                (! empty($cleanInputLast) && ! empty($candFirstName) && (explode(' ', $candFirstName)[0] === $inputLastName || str_contains($candFirstName, $inputLastName))) &&
+                (! empty($cleanCandLast) && ! empty($inputFirstName) && (explode(' ', $inputFirstName)[0] === $candLastName || str_contains($inputFirstName, $candLastName)))
+            );
+
+            // Evaluate First Name (up to 10 pts)
+            $isExactFirst = (! empty($inputFirstName) && ! empty($candFirstName) && $inputFirstName === $candFirstName)
+                || (! empty($cleanInputFirst) && ! empty($cleanCandFirst) && $cleanInputFirst === $cleanCandFirst);
+            $isBaseFirstMatch = ! empty($inputBaseFirst) && ! empty($candBaseFirst) && $inputBaseFirst === $candBaseFirst;
+
+            if ($isExactFirst || $isBaseFirstMatch) {
+                $firstNameScore = 10;
+                $firstNameReason = 'Exact First Name match';
+            } elseif ($isTransposedSwap) {
                 $isTransposedNameMatch = true;
-                $nameScore = 38;
-                $matchedFields['name'] = 'Transposed name match (Swapped First and Last Name) (38 pts)';
+                $firstNameScore = 10;
+                $firstNameReason = 'Transposed First Name match (swapped with Last Name)';
             } else {
-                // Check for Compound / Maiden Name Variation (e.g., Santos vs Santos-Cruz, Santos Cruz, Cruz-Santos)
+                if (! empty($cleanPrimaryIn) && ! empty($cleanCandFirst) && (soundex($cleanPrimaryIn) === soundex($cleanCandFirst) || levenshtein($cleanPrimaryIn, $cleanCandFirst) <= 2)) {
+                    $isPrimaryTokenMatch = true;
+                } elseif (! empty($cleanPrimaryCand) && ! empty($cleanInputFirst) && (soundex($cleanPrimaryCand) === soundex($cleanInputFirst) || levenshtein($cleanPrimaryCand, $cleanInputFirst) <= 2)) {
+                    $isPrimaryTokenMatch = true;
+                } elseif (! empty($cleanPrimaryIn) && ! empty($cleanPrimaryCand) && (soundex($cleanPrimaryIn) === soundex($cleanPrimaryCand) || levenshtein($cleanPrimaryIn, $cleanPrimaryCand) <= 2)) {
+                    $isPrimaryTokenMatch = true;
+                } else {
+                    foreach ($inputFirstTokens as $tIn) {
+                        $cIn = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($tIn)));
+                        if ($cIn === '') {
+                            continue;
+                        }
+                        foreach ($candFirstTokens as $tCand) {
+                            $cCand = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($tCand)));
+                            if ($cCand === '') {
+                                continue;
+                            }
+                            if (soundex($cIn) === soundex($cCand) || levenshtein($cIn, $cCand) <= 2) {
+                                $isPrimaryTokenMatch = true;
+                                break 2;
+                            }
+                        }
+                    }
+                }
+
+                $firstSimPercent = 0.0;
+                if (! empty($cleanInputFirst) && ! empty($cleanCandFirst)) {
+                    similar_text($cleanInputFirst, $cleanCandFirst, $firstSimPercent);
+                }
+
+                if ($isPrimaryTokenMatch) {
+                    $firstNameScore = 5;
+                    $firstNameReason = 'First Name typo / partial match (Half)';
+                } elseif ($firstSimPercent >= 75) {
+                    $firstNameScore = 5;
+                    $firstNameReason = sprintf('First Name spelling similarity (%.0f%%, Half)', $firstSimPercent);
+                }
+            }
+
+            // Evaluate Last Name (up to 20 pts — Full 20 / Half 10 / Zero 0)
+            $isExactLast = (! empty($inputLastName) && ! empty($candLastName) && $inputLastName === $candLastName)
+                || (! empty($cleanInputLast) && ! empty($cleanCandLast) && $cleanInputLast === $cleanCandLast);
+            $isBaseLastMatch = ! empty($inputBaseLast) && ! empty($candBaseLast) && $inputBaseLast === $candBaseLast;
+
+            if ($isExactLast && $inputSuffix === $candSuffix) {
+                $lastNameScore = 20;
+                $lastNameReason = 'Exact Last Name match';
+            } elseif (($isExactLast || $isBaseLastMatch) && $inputSuffix !== $candSuffix) {
+                $hasSuffixMismatch = true;
+                $lastNameScore = 10;
+                $lastNameReason = 'Last Name match with missing/different suffix (Jr./Sr./III, Half)';
+            } elseif ($isTransposedSwap) {
+                $isTransposedNameMatch = true;
+                $lastNameScore = 20;
+                $lastNameReason = 'Transposed Last Name match (swapped with First Name)';
+            } else {
                 $inputLastTokens = preg_split('/[\s\-]+/', $inputLastName, -1, PREG_SPLIT_NO_EMPTY);
                 $candLastTokens = preg_split('/[\s\-]+/', $candLastName, -1, PREG_SPLIT_NO_EMPTY);
 
                 $hasCompoundMatch = false;
-                if ($inputFirstName === $candFirstName || $cleanInputFirst === $cleanCandFirst) {
+                if ($firstNameScore > 0) {
                     if (
                         (! empty($cleanInputLast) && ! empty($cleanCandLast) && (str_contains($cleanInputLast, $cleanCandLast) || str_contains($cleanCandLast, $cleanInputLast))) ||
                         ! empty(array_intersect($inputLastTokens, $candLastTokens))
@@ -147,174 +229,196 @@ class DuplicateDetectionService
 
                 if ($hasCompoundMatch) {
                     $isCompoundSurnameMatch = true;
-                    $nameScore = 35;
-                    $matchedFields['name'] = 'Compound / Maiden name variation match (e.g. Santos vs Santos-Cruz) (35 pts)';
-                } else {
-                    // Enhanced Phonetic (Metaphone/Soundex) & Levenshtein matching for misspelled names
-                    $lastLev = (! empty($cleanInputLast) && ! empty($cleanCandLast)) ? levenshtein($cleanInputLast, $cleanCandLast) : 99;
-                    $lastMetaMatch = (! empty($cleanInputLast) && ! empty($cleanCandLast)) &&
-                        (metaphone($cleanInputLast) === metaphone($cleanCandLast) || soundex($cleanInputLast) === soundex($cleanCandLast));
-
-                    $firstTokensInput = array_values(array_filter(preg_split('/\s+/', $inputFirstName, -1, PREG_SPLIT_NO_EMPTY)));
-                    $firstTokensCand = array_values(array_filter(preg_split('/\s+/', $candFirstName, -1, PREG_SPLIT_NO_EMPTY)));
-
-                    $primaryInputToken = $firstTokensInput[0] ?? '';
-                    $primaryCandToken = $firstTokensCand[0] ?? '';
-
-                    $cleanPrimaryIn = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($primaryInputToken)));
-                    $cleanPrimaryCand = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($primaryCandToken)));
-
-                    $isPrimaryTokenMatch = false;
-                    if (! empty($cleanPrimaryIn) && ! empty($cleanCandFirst)) {
-                        if (soundex($cleanPrimaryIn) === soundex($cleanCandFirst) || levenshtein($cleanPrimaryIn, $cleanCandFirst) <= 2) {
-                            $isPrimaryTokenMatch = true;
-                        }
-                    }
-
-                    if (! empty($cleanPrimaryCand) && ! empty($cleanInputFirst)) {
-                        if (soundex($cleanPrimaryCand) === soundex($cleanInputFirst) || levenshtein($cleanPrimaryCand, $cleanInputFirst) <= 2) {
-                            $isPrimaryTokenMatch = true;
-                        }
-                    }
-
-                    if (! empty($cleanPrimaryIn) && ! empty($cleanPrimaryCand)) {
-                        if (soundex($cleanPrimaryIn) === soundex($cleanPrimaryCand) || levenshtein($cleanPrimaryIn, $cleanPrimaryCand) <= 2) {
-                            $isPrimaryTokenMatch = true;
-                        }
-                    }
-
-                    if (! $isPrimaryTokenMatch) {
-                        foreach ($firstTokensInput as $tIn) {
-                            $cIn = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($tIn)));
-                            if (empty($cIn)) {
-                                continue;
-                            }
-                            foreach ($firstTokensCand as $tCand) {
-                                $cCand = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($tCand)));
-                                if (empty($cCand)) {
-                                    continue;
-                                }
-                                if (soundex($cIn) === soundex($cCand) || levenshtein($cIn, $cCand) <= 2) {
-                                    $isPrimaryTokenMatch = true;
-                                    break 2;
-                                }
-                            }
-                        }
-                    }
-
-                    similar_text($cleanInputLast.' '.$cleanInputFirst, $cleanCandLast.' '.$cleanCandFirst, $percent);
-
-                    if (($lastLev <= 2 || $lastMetaMatch) && ($isPrimaryTokenMatch)) {
-                        $nameScore = 35;
-                        $matchedFields['name'] = 'Phonetic & First Name Token similarity match (35 pts)';
-                    } elseif ($isPrimaryTokenMatch) {
-                        $nameScore = 35;
-                        $matchedFields['name'] = 'Primary first name token match (Soundex / Levenshtein <= 2) (35 pts)';
-                    } elseif ($percent >= 70) {
-                        $nameScore = round(($percent / 100) * 40);
-                        $matchedFields['name'] = sprintf('Fuzzy name match (%.0f%% similarity, %d pts)', $percent, $nameScore);
-                    }
+                    $lastNameScore = 10;
+                    $lastNameReason = 'Compound / Maiden Last Name match (Half)';
+                } elseif ($lastLev <= 2 || $lastMetaMatch) {
+                    $lastNameScore = 10;
+                    $lastNameReason = 'Last Name typo / phonetic match (Half)';
                 }
             }
-            $score += $nameScore;
 
-            // 1b. Middle Name Match (Up to 10 pts)
-            $candMiddleName = mb_strtolower(trim($candidate->middle_name ?? ''));
-            $cleanInputMiddle = preg_replace('/[^a-z0-9]/', '', $inputMiddleName);
-            $cleanCandMiddle = preg_replace('/[^a-z0-9]/', '', $candMiddleName);
+            if ($isExactFirst && $isExactLast && $inputSuffix === $candSuffix) {
+                $isExactNameMatch = true;
+            }
+
+            if ($firstNameScore > 0) {
+                $scoreBreakdown['first_name'] = [
+                    'label' => self::SCORING_WEIGHTS['first_name']['label'],
+                    'points' => $firstNameScore,
+                    'max' => self::SCORING_WEIGHTS['first_name']['max'],
+                    'reason' => $firstNameReason,
+                ];
+                $matchedFields['first_name'] = "{$firstNameReason} ({$firstNameScore}/10 pts)";
+            }
+
+            if ($lastNameScore > 0) {
+                $scoreBreakdown['last_name'] = [
+                    'label' => self::SCORING_WEIGHTS['last_name']['label'],
+                    'points' => $lastNameScore,
+                    'max' => self::SCORING_WEIGHTS['last_name']['max'],
+                    'reason' => $lastNameReason,
+                ];
+                $matchedFields['last_name'] = "{$lastNameReason} ({$lastNameScore}/20 pts)";
+            }
+
+            if ($firstNameScore > 0 && $lastNameScore > 0) {
+                $namePointsTotal = $firstNameScore + $lastNameScore;
+                if ($isExactNameMatch) {
+                    $matchedFields['name'] = "Exact First & Last Name match ({$namePointsTotal}/30 pts)";
+                } elseif ($hasSuffixMismatch) {
+                    $matchedFields['name'] = "Same Name with Missing/Different Suffix (Jr./Sr./III) ({$namePointsTotal}/30 pts)";
+                } elseif ($isTransposedNameMatch) {
+                    $matchedFields['name'] = "Transposed Name match (Swapped First & Last Name) ({$namePointsTotal}/30 pts)";
+                } elseif ($isCompoundSurnameMatch) {
+                    $matchedFields['name'] = "Compound / Maiden Name variation match ({$namePointsTotal}/30 pts)";
+                } else {
+                    $matchedFields['name'] = "Similar First & Last Name match ({$namePointsTotal}/30 pts)";
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // 2. Middle Name Match (max 20 pts)
+            // -----------------------------------------------------------------
+            $middleNameScore = 0;
+            $middleNameReason = null;
+            $cleanInputMiddle = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($inputMiddleName)));
+            $cleanCandMiddle = preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($candMiddleName)));
             $hasDifferentMiddleName = false;
 
             if (! empty($cleanInputMiddle) && ! empty($cleanCandMiddle)) {
+                $isInitialMatch = (strlen($cleanInputMiddle) === 1 && str_starts_with($cleanCandMiddle, $cleanInputMiddle))
+                    || (strlen($cleanCandMiddle) === 1 && str_starts_with($cleanInputMiddle, $cleanCandMiddle));
+
                 if ($cleanInputMiddle === $cleanCandMiddle) {
-                    $score += 10;
-                    $matchedFields['middle_name'] = 'Exact Middle Name match (10 pts)';
+                    $middleNameScore = 20;
+                    $middleNameReason = 'Exact Middle Name match';
                 } elseif (
+                    $isInitialMatch ||
                     soundex($cleanInputMiddle) === soundex($cleanCandMiddle) ||
                     levenshtein($cleanInputMiddle, $cleanCandMiddle) <= 1
                 ) {
-                    $score += 8;
-                    $matchedFields['middle_name'] = 'Fuzzy Middle Name match (8 pts)';
+                    $middleNameScore = 10;
+                    $middleNameReason = $isInitialMatch ? 'Middle Initial match (Half)' : 'Middle Name typo / phonetic match (Half)';
                 } else {
                     $hasDifferentMiddleName = true;
                     $matchedFields['middle_name_discrepancy'] = sprintf(
-                        'Same Name with Different Middle Name ("%s" vs "%s")',
+                        'Different Middle Name ("%s" vs "%s") — 0/20 pts',
                         $candidate->middle_name ?? 'N/A',
                         $data['middle_name'] ?? 'N/A'
                     );
                 }
             }
 
-            // 2. Date of Birth Match (Up to 30 pts)
+            if ($middleNameScore > 0) {
+                $scoreBreakdown['middle_name'] = [
+                    'label' => self::SCORING_WEIGHTS['middle_name']['label'],
+                    'points' => $middleNameScore,
+                    'max' => self::SCORING_WEIGHTS['middle_name']['max'],
+                    'reason' => $middleNameReason,
+                ];
+                $matchedFields['middle_name'] = "{$middleNameReason} ({$middleNameScore}/20 pts)";
+            }
+
+            // -----------------------------------------------------------------
+            // 3. Birthdate / B-Day Match (max 20 pts)
+            // -----------------------------------------------------------------
+            $dobScore = 0;
+            $dobReason = null;
             $candDob = $candidate->date_of_birth ? $candidate->date_of_birth->format('Y-m-d') : null;
             $isSameDob = ($enableDobCheck && $inputDob && $candDob && $inputDob === $candDob);
 
             if ($enableDobCheck && $inputDob && $candDob) {
                 if ($isSameDob) {
-                    $score += 30;
-                    $matchedFields['dob'] = 'Same Date of Birth (30 pts)';
+                    $dobScore = 20;
+                    $dobReason = 'Exact Birthdate match';
                 } elseif (
                     date('Y', strtotime($inputDob)) === date('Y', strtotime($candDob)) &&
                     date('m-d', strtotime($inputDob)) === date('d-m', strtotime($candDob))
                 ) {
-                    $score += 24;
-                    $matchedFields['dob'] = 'Inverted Month-Day Date of Birth (24 pts)';
-                } elseif (
-                    levenshtein($inputDob, $candDob) === 1 &&
-                    (date('Y-m', strtotime($inputDob)) !== date('Y-m', strtotime($candDob)) ||
-                     abs((int) date('d', strtotime($inputDob)) - (int) date('d', strtotime($candDob))) === 1)
-                ) {
-                    $score += 22;
-                    $matchedFields['dob'] = 'Near Date of Birth Match (Single-digit typo detected) (22 pts)';
+                    $dobScore = 10;
+                    $dobReason = 'Inverted Month-Day Birthdate (Half)';
+                } elseif (levenshtein($inputDob, $candDob) === 1) {
+                    $dobScore = 10;
+                    $dobReason = 'Near Birthdate match — single-digit typo (Half)';
                 } elseif (
                     date('Y-m', strtotime($inputDob)) === date('Y-m', strtotime($candDob)) &&
                     abs((int) date('d', strtotime($inputDob)) - (int) date('d', strtotime($candDob))) <= 3
                 ) {
                     $dayDiff = abs((int) date('d', strtotime($inputDob)) - (int) date('d', strtotime($candDob)));
-                    $score += 20;
-                    $matchedFields['dob'] = sprintf('Near Birthdate Match (Day differs by %d day(s)) (20 pts)', $dayDiff);
-                } elseif (levenshtein($inputDob, $candDob) === 1) {
-                    $score += 22;
-                    $matchedFields['dob'] = 'Near Date of Birth Match (Single-digit typo detected) (22 pts)';
+                    $dobScore = 10;
+                    $dobReason = sprintf('Near Birthdate match — differs by %d day(s) (Half)', $dayDiff);
                 }
             }
 
-            // 3. Government ID Check (35 pts)
-            $candGovId = ! empty($candidate->government_id_number) ? preg_replace('/[^a-zA-Z0-9]/', '', $candidate->government_id_number) : null;
-            $isSameGovId = ($enableGovIdCheck && $inputGovId && $candGovId && $inputGovId === $candGovId);
-            if ($isSameGovId) {
-                $score += 35;
-                $matchedFields['gov_id'] = 'Same Government ID Number (35 pts)';
+            if ($dobScore > 0) {
+                $scoreBreakdown['dob'] = [
+                    'label' => self::SCORING_WEIGHTS['dob']['label'],
+                    'points' => $dobScore,
+                    'max' => self::SCORING_WEIGHTS['dob']['max'],
+                    'reason' => $dobReason,
+                ];
+                $matchedFields['dob'] = "{$dobReason} ({$dobScore}/20 pts)";
             }
 
-            // 4. Address Match (15 pts)
+            // -----------------------------------------------------------------
+            // 4. Government ID Match (max 20 pts — ignores PCN:/ID: prefixes & symbols)
+            // -----------------------------------------------------------------
+            $govIdScore = 0;
+            $candGovId = self::normalizeGovId($candidate->government_id_number);
+            $isSameGovId = ($enableGovIdCheck && $inputGovId !== null && $candGovId !== null && $inputGovId === $candGovId);
+
+            if ($isSameGovId) {
+                $govIdScore = 20;
+                $scoreBreakdown['gov_id'] = [
+                    'label' => self::SCORING_WEIGHTS['gov_id']['label'],
+                    'points' => $govIdScore,
+                    'max' => self::SCORING_WEIGHTS['gov_id']['max'],
+                    'reason' => 'Exact Government ID Number match',
+                ];
+                $matchedFields['gov_id'] = 'Exact Government ID Number match (20/20 pts)';
+            }
+
+            // -----------------------------------------------------------------
+            // 5. Address Match (max 10 pts)
+            // -----------------------------------------------------------------
+            $addressScore = 0;
+            $addressReason = null;
             $candMuni = mb_strtolower(trim($candidate->municipality ?? ''));
             $candBrgy = mb_strtolower(trim($candidate->barangay ?? ''));
-            $isSameMuni = ($inputMuni && $candMuni && $inputMuni === $candMuni);
-            $isSameAddress = ($isSameMuni && $inputBrgy && $candBrgy && $inputBrgy === $candBrgy);
+            $isSameMuni = ($inputMuni !== '' && $candMuni !== '' && $inputMuni === $candMuni);
+            $isSameAddress = ($isSameMuni && $inputBrgy !== '' && $candBrgy !== '' && $inputBrgy === $candBrgy);
+
             if ($isSameAddress) {
-                $score += 15;
-                $matchedFields['address'] = 'Same Municipality & Barangay (15 pts)';
+                $addressScore = 10;
+                $addressReason = 'Same Municipality & Barangay';
             } elseif ($isSameMuni) {
-                $score += 10;
-                $matchedFields['address'] = 'Same Municipality ('.($candidate->municipality ?? '').') (10 pts)';
+                $addressScore = 5;
+                $addressReason = 'Same Municipality ('.($candidate->municipality ?? '').')';
             }
 
-            // 5. Contact Match (15 pts)
-            $candContact = ! empty($candidate->contact_number) ? preg_replace('/[^0-9]/', '', $candidate->contact_number) : null;
-            $isSameContact = ($inputContact && $candContact && $inputContact === $candContact);
-            if ($isSameContact) {
-                $score += 15;
-                $matchedFields['contact'] = 'Same Contact Number (15 pts)';
+            if ($addressScore > 0) {
+                $scoreBreakdown['address'] = [
+                    'label' => self::SCORING_WEIGHTS['address']['label'],
+                    'points' => $addressScore,
+                    'max' => self::SCORING_WEIGHTS['address']['max'],
+                    'reason' => $addressReason,
+                ];
+                $matchedFields['address'] = "{$addressReason} ({$addressScore}/10 pts)";
             }
 
-            // 6. Name-First Priority & Permutation Override Rules
-            // Exact Name Rule:
+            // -----------------------------------------------------------------
+            // 6. Composite Weighted Score (exact sum of the 6 areas = 0..100)
+            // -----------------------------------------------------------------
+            $score = min(100, $firstNameScore + $middleNameScore + $lastNameScore + $dobScore + $addressScore + $govIdScore);
+
+            if (! empty($scoreBreakdown)) {
+                $matchedFields['score_breakdown'] = $scoreBreakdown;
+            }
+
+            // Contextual alerts & flagging triggers (total score always equals sum of 6 areas)
             $isSameNameDifferentIdentity = false;
             if ($isExactNameMatch) {
-                if ($score < 75) {
-                    $score = 75;
-                }
-                $isSameNameDifferentIdentity = (! $isSameDob || ! $isSameGovId);
+                $isSameNameDifferentIdentity = (! $isSameDob || ! $isSameGovId || $hasDifferentMiddleName);
                 $matchedFields['same_name_alert'] = sprintf(
                     'Exact Name Match: Identical candidate name detected ("%s, %s" vs "%s, %s") (Existing DOB: %s vs Entered: %s)',
                     $candidate->last_name,
@@ -326,22 +430,14 @@ class DuplicateDetectionService
                 );
             }
 
-            // Transposed Name Rule (Swapped First and Last Names with matching DOB):
             if ($isTransposedNameMatch && $isSameDob) {
-                if ($score < 75) {
-                    $score = 75;
-                }
                 $matchedFields['transposed_alert'] = sprintf(
                     'Transposed Name Match (Swapped First and Last Name) with matching Date of Birth (%s)',
                     $candDob ?? 'N/A'
                 );
             }
 
-            // Compound / Maiden Name Rule (with matching DOB):
             if ($isCompoundSurnameMatch && $isSameDob) {
-                if ($score < 75) {
-                    $score = 75;
-                }
                 $matchedFields['compound_alert'] = sprintf(
                     'Compound / Maiden Name Match (%s vs %s) with matching Date of Birth (%s)',
                     $candidate->last_name,
@@ -350,28 +446,25 @@ class DuplicateDetectionService
                 );
             }
 
-            // Fuzzy Token & SOUNDEX First-Name Rule:
-            // e.g. "Caliao, Atheo" vs "Caliao, Atheo Jessar" (same last name, matching primary first name or SOUNDEX)
-            $inputFirstToken = explode(' ', $inputFirstName)[0] ?? '';
-            $candFirstToken = explode(' ', $candFirstName)[0] ?? '';
+            if ($hasSuffixMismatch) {
+                $matchedFields['suffix_discrepancy'] = 'Missing or different generational suffix (Jr./Sr./III) detected';
+            }
+
+            $inputFirstToken = $inputFirstTokens[0] ?? '';
+            $candFirstToken = $candFirstTokens[0] ?? '';
+            $isExactFirstTokenSameSurname = false;
 
             if (! $isExactNameMatch && ! empty($cleanInputLast) && $cleanInputLast === $cleanCandLast) {
-                $isTokenMatch = (! empty($inputFirstToken) && ! empty($candFirstToken)) &&
-                    ($inputFirstToken === $candFirstToken || str_contains($candFirstName, $inputFirstToken) || str_contains($inputFirstName, $candFirstToken));
-                $isSoundexMatch = (! empty($cleanInputFirst) && ! empty($cleanCandFirst)) &&
-                    (soundex($cleanInputFirst) === soundex($cleanCandFirst) ||
-                     soundex($cleanPrimaryIn ?? '') === soundex($cleanPrimaryCand ?? '') ||
-                     soundex($cleanPrimaryIn ?? '') === soundex($cleanCandFirst) ||
-                     soundex($cleanInputFirst) === soundex($cleanPrimaryCand ?? ''));
+                $sharedExactFirstTokens = array_values(array_intersect($inputFirstTokens, $candFirstTokens));
+                $isExactWordOverlap = ! empty($sharedExactFirstTokens)
+                    || (! empty($inputFirstToken) && ! empty($candFirstToken) && $inputFirstToken === $candFirstToken);
 
-                if ($isTokenMatch || $isSoundexMatch || $isPrimaryTokenMatch) {
-                    if ($score < 75) {
-                        $score = 75;
-                    }
+                if ($isExactWordOverlap) {
+                    $isExactFirstTokenSameSurname = true;
                     if (! $isSameDob || ! $isSameGovId) {
                         $isSameNameDifferentIdentity = true;
                         $matchedFields['fuzzy_token_alert'] = sprintf(
-                            'Fuzzy Name / Token Variation Match ("%s, %s" vs "%s, %s")',
+                            'Partial First Name Match on Same Surname ("%s, %s" vs "%s, %s")',
                             $candidate->last_name,
                             $candidate->first_name,
                             $data['last_name'] ?? '',
@@ -381,60 +474,12 @@ class DuplicateDetectionService
                 }
             }
 
-            // Location & Surname Bonus Rule:
-            // If Surname + Municipality match, ensure the composite score reaches at least 75 points to trigger a DuplicateFlag record
             $isSameSurname = (! empty($cleanInputLast) && ! empty($cleanCandLast) && $cleanInputLast === $cleanCandLast);
-            $isLocationSurnameMatch = false;
+            $isLocationSurnameDobMatch = $isSameSurname && $isSameMuni && $dobScore > 0 && $firstNameScore > 0;
 
-            if ($isSameSurname && $isSameMuni) {
-                if (($nameScore >= 35 || $isPrimaryTokenMatch) && ! empty($matchedFields['dob'])) {
-                    $isLocationSurnameMatch = true;
-                    if ($score < 85) {
-                        $score = 85;
-                    }
-                    $matchedFields['surname_location_bonus'] = sprintf(
-                        'Location & Surname Match: Same Surname "%s", Municipality "%s", First Name Token Similarity, and Near Birthdate Typo (85 pts, HIGH RISK enforced)',
-                        $candidate->last_name,
-                        $candidate->municipality
-                    );
-                } elseif ($score >= 50 || $nameScore >= 35 || $isPrimaryTokenMatch || ! empty($matchedFields['dob'])) {
-                    $isLocationSurnameMatch = true;
-                    if ($score < 75) {
-                        $score = 75;
-                    }
-                    $matchedFields['surname_location_bonus'] = sprintf(
-                        'Location & Surname Match: Same Surname "%s" and Municipality "%s" (75 pts minimum enforced)',
-                        $candidate->last_name,
-                        $candidate->municipality
-                    );
-                }
-            }
-
-            // 7. Check Exact Match Criteria & DOLE Percentage Banding (100% / 85-99% / 70-84%)
-            $isExactMatch = false;
-            if ($isExactNameMatch && ! $hasDifferentMiddleName && ! $hasSuffixMismatch && $isSameDob && ($isSameGovId || $isSameContact || ($isSameAddress && $cleanInputMiddle === $cleanCandMiddle))) {
-                $isExactMatch = true;
-                $score = 100;
-                $matchedFields['exact'] = 'Exact match across Name, DOB, and Address / Gov ID (100 pts)';
-            } elseif ($isSameGovId && ! $hasDifferentMiddleName && ! $hasSuffixMismatch && ($isExactNameMatch || $nameScore >= 35 || $isPrimaryTokenMatch || ($cleanInputLast === $cleanCandLast && ($lastLev <= 2 || $lastMetaMatch)))) {
-                // Exact Government ID match with phonetic or misspelled name
-                $isExactMatch = true;
-                $score = 100;
-                $matchedFields['exact'] = 'Exact Government ID Match with Name / Phonetic Similarity (100 pts, EXACT MATCH)';
-            }
-
-            // Enforce DOLE 70%–84% band for missing/different suffix (Jr./Sr.) or same name with different middle name
-            if (($hasSuffixMismatch || ($isExactNameMatch && $hasDifferentMiddleName)) && ! $isSameGovId) {
-                $score = min(max($score, 75), 84);
-                $isSameNameDifferentIdentity = true;
-                if ($hasSuffixMismatch) {
-                    $matchedFields['suffix_discrepancy'] = 'Missing or different suffix (Jr./Sr./III) — categorized in 70%–84% DOLE band';
-                }
-            }
-
-            // Cap non-exact matches at 99% so 100% is strictly reserved for exact matches
-            if (! $isExactMatch && $score >= 100) {
-                $score = 99;
+            $isExactMatch = ($score >= self::BAND_EXACT_MIN);
+            if ($isExactMatch) {
+                $matchedFields['exact'] = 'Exact 100/100 Match across Last Name (20), Middle Name (20), Birthdate (20), Gov ID (20), First Name (10), and Address (10)';
             }
 
             // Purok / Address & Sibling Comparison insight
@@ -455,14 +500,16 @@ class DuplicateDetectionService
             }
 
             $isTransposedAlert = ($isTransposedNameMatch && $isSameDob);
+            $isCompoundAlert = ($isCompoundSurnameMatch && $isSameDob);
+            $isGovIdAlert = $isSameGovId;
 
-            if ($score >= $threshold || $isExactMatch || $isExactNameMatch || $hasSuffixMismatch || $isLocationSurnameMatch || $isTransposedAlert) {
+            if ($score >= $effectiveThreshold || $isExactMatch || $isExactNameMatch || $hasSuffixMismatch || $isLocationSurnameDobMatch || $isTransposedAlert || $isCompoundAlert || $isExactFirstTokenSameSurname || $isGovIdAlert) {
                 $matchType = 'low';
-                if ($isExactMatch || $score >= 100) {
+                if ($isExactMatch || $score >= self::BAND_EXACT_MIN) {
                     $matchType = 'exact';
-                } elseif ($score >= 85) {
+                } elseif ($score >= self::BAND_HIGH_MIN) {
                     $matchType = 'high';
-                } elseif ($score >= 70) {
+                } elseif ($score >= self::BAND_POSSIBLE_MIN) {
                     $matchType = 'medium';
                 } else {
                     $matchType = 'low';
@@ -512,7 +559,7 @@ class DuplicateDetectionService
                     ->isNotEmpty();
 
                 $isReturning = false;
-                if (($isExactMatch || $score >= 80) && ! $alreadyEnrolledCurrentYear && $candidate->beneficiaryPrograms->isNotEmpty()) {
+                if (($isExactMatch || $score >= 70 || ($isExactNameMatch && $isSameDob)) && ! $alreadyEnrolledCurrentYear && $candidate->beneficiaryPrograms->isNotEmpty()) {
                     $isReturning = true;
                 }
 
@@ -543,6 +590,7 @@ class DuplicateDetectionService
                     'match_score' => $score,
                     'match_type' => $matchType,
                     'matched_fields' => $matchedFields,
+                    'score_breakdown' => $scoreBreakdown,
                     'is_exact_name_match' => $isExactNameMatch,
                     'is_transposed_name_match' => $isTransposedNameMatch,
                     'is_compound_surname_match' => $isCompoundSurnameMatch,
@@ -831,6 +879,31 @@ class DuplicateDetectionService
     }
 
     /**
+     * Normalize Government ID numbers by stripping common label prefixes
+     * (e.g. "PCN:", "ID:", "CRN:") and punctuation so identical IDs always match.
+     */
+    public static function normalizeGovId(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $withoutPrefix = preg_replace('/^(?:PCN|CRN|ID|TIN|SSS|NO\.?)\s*[:#\-]?\s*/i', '', $trimmed);
+        $clean = strtoupper((string) preg_replace('/[^a-zA-Z0-9]/', '', (string) $withoutPrefix));
+
+        if ($clean === '' || in_array($clean, ['NA', 'NONE', '0'], true)) {
+            return null;
+        }
+
+        return $clean;
+    }
+
+    /**
      * Clean and normalize string inputs by trimming extra spaces, collapsing multiple spaces,
      * and stripping trailing/leading non-alphanumeric punctuation.
      * e.g., converts "GONZALES, MARIA CLARA ." to "gonzales, maria clara".
@@ -953,20 +1026,24 @@ class DuplicateDetectionService
 
         // Pre-load all existing flag pairs (symmetric key: min:max) to prevent mirror duplicates or re-opening resolved flags
         $existingPairs = [];
+        $updatedPairsThisScan = [];
         $activeIds = $allActive->pluck('id')->all();
         DuplicateFlag::query()
             ->whereIn('beneficiary_id', $activeIds)
             ->whereIn('matched_beneficiary_id', $activeIds)
-            ->get(['id', 'beneficiary_id', 'matched_beneficiary_id', 'match_score', 'status'])
+            ->get(['id', 'beneficiary_id', 'matched_beneficiary_id', 'match_score', 'match_type', 'matched_fields', 'status'])
             ->each(function (DuplicateFlag $flag) use (&$existingPairs): void {
                 $minId = min((int) $flag->beneficiary_id, (int) $flag->matched_beneficiary_id);
                 $maxId = max((int) $flag->beneficiary_id, (int) $flag->matched_beneficiary_id);
                 $key = $minId.':'.$maxId;
+                $hasBreakdown = is_array($flag->matched_fields) && isset($flag->matched_fields['score_breakdown']);
                 if (! isset($existingPairs[$key]) || (int) $flag->match_score > $existingPairs[$key]['match_score']) {
                     $existingPairs[$key] = [
                         'id' => (int) $flag->id,
                         'status' => (string) $flag->status,
                         'match_score' => (int) $flag->match_score,
+                        'match_type' => (string) $flag->match_type,
+                        'has_breakdown' => $hasBreakdown,
                     ];
                 }
             });
@@ -1045,8 +1122,16 @@ class DuplicateDetectionService
                     if ($existing['status'] !== 'pending') {
                         continue;
                     }
-                    // Upgrade existing pending flag only if a strictly higher match score was found
-                    if ($score > $existing['match_score'] && $existing['id'] > 0) {
+
+                    $alreadyRefreshed = isset($updatedPairsThisScan[$pairKey]);
+                    $needsRefresh = ! $alreadyRefreshed && (
+                        $score !== $existing['match_score']
+                        || $matchType !== ($existing['match_type'] ?? '')
+                        || ! ($existing['has_breakdown'] ?? false)
+                    );
+                    $isHigherUpgrade = $alreadyRefreshed && $score > $existing['match_score'];
+
+                    if (($needsRefresh || $isHigherUpgrade) && $existing['id'] > 0) {
                         DuplicateFlag::where('id', $existing['id'])->update([
                             'match_score' => $score,
                             'match_type' => $matchType,
@@ -1055,6 +1140,9 @@ class DuplicateDetectionService
                             'updated_at' => $now,
                         ]);
                         $existingPairs[$pairKey]['match_score'] = $score;
+                        $existingPairs[$pairKey]['match_type'] = $matchType;
+                        $existingPairs[$pairKey]['has_breakdown'] = true;
+                        $updatedPairsThisScan[$pairKey] = true;
                         $updatedFlags++;
                         if ($score >= 100) {
                             $exactFlags++;
@@ -1199,10 +1287,8 @@ class DuplicateDetectionService
                 $byFirst[$key][] = $candidate;
             }
 
-            $govId = ! empty($candidate->government_id_number)
-                ? preg_replace('/[^a-zA-Z0-9]/', '', (string) $candidate->government_id_number)
-                : '';
-            if ($govId !== '' && strlen($govId) >= 5) {
+            $govId = self::normalizeGovId($candidate->government_id_number);
+            if ($govId !== null && strlen($govId) >= 5) {
                 $byGovId[mb_strtolower($govId)][] = $candidate;
             }
         }
@@ -1283,10 +1369,8 @@ class DuplicateDetectionService
             }
         }
 
-        $govId = ! empty($payload['government_id_number'])
-            ? preg_replace('/[^a-zA-Z0-9]/', '', (string) $payload['government_id_number'])
-            : '';
-        if ($govId !== '' && strlen($govId) >= 5) {
+        $govId = self::normalizeGovId($payload['government_id_number'] ?? null);
+        if ($govId !== null && strlen($govId) >= 5) {
             foreach ($index['gov_id'][mb_strtolower($govId)] ?? [] as $c) {
                 $pool[$c->id] = $c;
             }
