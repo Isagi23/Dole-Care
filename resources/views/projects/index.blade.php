@@ -283,6 +283,7 @@
 @endif
 
 {{-- Projects Grid or Empty State --}}
+<div data-live-results>
 <div x-data="projectFileViewer()">
 <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
     @forelse($projects as $project)
@@ -450,6 +451,7 @@
 {{-- Pagination Links --}}
 <div class="mt-6">
     {{ $projects->links() }}
+</div>
 </div>
 
 @push('scripts')

@@ -21,7 +21,7 @@
         </div>
 
         {{-- Direct Export Buttons in Top Header --}}
-        <div class="flex flex-wrap items-center gap-2 relative z-10">
+        <div data-live-sync class="flex flex-wrap items-center gap-2 relative z-10">
             {{-- Excel Export --}}
             <a href="{{ route('export.excel', request()->query()) }}" 
                class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition-[background-color,transform] cursor-pointer">
@@ -267,6 +267,7 @@
     @endphp
 
     {{-- Filter Summary KPI Cards (Clickable Quick Filters preserving Municipality & active filters) --}}
+    <div data-live-results>
     <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <a href="{{ route('reports.index', \Illuminate\Support\Arr::except($activeReportQuery, ['risk_level', 'page'])) }}"
            class="block rounded-2xl border transition p-4 {{ empty($currentRisk) ? 'border-blue-700 bg-blue-100/70 ring-2 ring-blue-600/30' : 'border-blue-200 bg-blue-50/60 hover:bg-blue-100/50' }}">
@@ -462,6 +463,7 @@
                 {{ $previewBeneficiaries->links() }}
             </div>
         @endif
+    </div>
     </div>
 </div>
 

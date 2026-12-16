@@ -88,7 +88,7 @@
     </div>
 
     {{-- Lightweight Participation Table --}}
-    <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+    <div data-live-results class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/60 px-5 py-3 text-xs text-slate-600">
             <span class="tabular-nums">
                 @if($records->total() > 0)

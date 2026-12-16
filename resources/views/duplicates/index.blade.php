@@ -334,6 +334,7 @@
 </div>
 
 {{-- Duplicate Flags List with Alpine State + Bulk Resolve --}}
+<div data-live-results>
 <div class="space-y-2.5" x-data="{
     resolveModal: false,
     comparisonModal: false,
@@ -1480,5 +1481,6 @@
             </form>
         </div>
     </div>
+</div>
 </div>
 @endsection

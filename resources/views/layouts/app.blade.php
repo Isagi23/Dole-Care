@@ -272,6 +272,123 @@
             }
         });
 
+        // Seamless Live Search (AJAX partial DOM update — continuous typing, zero page reload)
+        (() => {
+            let debounceTimer = null;
+            let activeController = null;
+
+            const buildSearchUrl = (form) => {
+                const action = form.getAttribute('action') || window.location.pathname;
+                const url = new URL(action, window.location.origin);
+                const formData = new FormData(form);
+                for (const [key, rawVal] of formData.entries()) {
+                    const val = typeof rawVal === 'string' ? rawVal.trim() : '';
+                    if (val !== '') {
+                        url.searchParams.set(key, val);
+                    }
+                }
+                url.searchParams.delete('page');
+                url.searchParams.delete('projects_page');
+                return url.toString();
+            };
+
+            const performLiveSearch = async (form) => {
+                const targets = Array.from(document.querySelectorAll('[data-live-results]'));
+                if (targets.length === 0) {
+                    return false;
+                }
+
+                if (activeController) {
+                    activeController.abort();
+                }
+                activeController = new AbortController();
+
+                const url = buildSearchUrl(form);
+                targets.forEach((el) => {
+                    el.style.transition = 'opacity 120ms ease';
+                    el.style.opacity = '0.6';
+                });
+
+                try {
+                    const res = await fetch(url, {
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'text/html',
+                        },
+                        credentials: 'same-origin',
+                        signal: activeController.signal,
+                    });
+
+                    if (!res.ok) {
+                        throw new Error('HTTP ' + res.status);
+                    }
+
+                    const html = await res.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const freshTargets = Array.from(doc.querySelectorAll('[data-live-results]'));
+
+                    if (freshTargets.length !== targets.length) {
+                        window.location.assign(url);
+                        return true;
+                    }
+
+                    targets.forEach((currentEl, idx) => {
+                        currentEl.innerHTML = freshTargets[idx].innerHTML;
+                        currentEl.style.opacity = '1';
+                    });
+
+                    const currentSync = Array.from(document.querySelectorAll('[data-live-sync]'));
+                    const freshSync = Array.from(doc.querySelectorAll('[data-live-sync]'));
+                    if (currentSync.length === freshSync.length) {
+                        currentSync.forEach((el, idx) => {
+                            el.innerHTML = freshSync[idx].innerHTML;
+                        });
+                    }
+
+                    window.history.replaceState({}, '', url);
+                    return true;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') {
+                        return true;
+                    }
+                    targets.forEach((el) => { el.style.opacity = '1'; });
+                    return false;
+                }
+            };
+
+            document.addEventListener('input', (e) => {
+                const input = e.target;
+                if (!input || !input.matches('form[method="GET"] input[name="search"], form[method="GET"] input[type="search"]')) {
+                    return;
+                }
+                const form = input.form;
+                if (!form || !document.querySelector('[data-live-results]')) {
+                    return;
+                }
+
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    performLiveSearch(form);
+                }, 220);
+            });
+
+            document.addEventListener('submit', (e) => {
+                const form = e.target;
+                if (!form || form.tagName !== 'FORM') return;
+                if ((form.getAttribute('method') || 'GET').toUpperCase() !== 'GET') return;
+                if (!form.querySelector('input[name="search"], input[type="search"]')) return;
+                if (!document.querySelector('[data-live-results]')) return;
+
+                clearTimeout(debounceTimer);
+                e.preventDefault();
+                performLiveSearch(form).then((handled) => {
+                    if (!handled) {
+                        form.submit();
+                    }
+                });
+            });
+        })();
+
         // Auto-submit GET filter dropdowns when explicitly marked with data-auto-submit
         document.addEventListener('change', function(e) {
             const select = e.target;

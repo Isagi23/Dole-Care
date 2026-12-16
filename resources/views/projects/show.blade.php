@@ -234,7 +234,7 @@
 </div>
 
 {{-- Roster Table --}}
-<div class="gov-card overflow-hidden">
+<div data-live-results class="gov-card overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
             <thead class="bg-slate-100/80 text-[10px] font-black uppercase tracking-wider text-slate-600 border-b border-slate-200">

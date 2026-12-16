@@ -49,10 +49,12 @@
             <button type="submit" class="flex-1 rounded-xl bg-blue-800 hover:bg-blue-900 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition cursor-pointer">
                 Filter
             </button>
-            <a href="{{ route('audit.export', request()->only(['action', 'user_id', 'date_from', 'date_to', 'search'])) }}"
-               class="rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-700 hover:text-white px-3 py-2 text-xs font-extrabold text-emerald-800 transition shadow-2xs whitespace-nowrap">
-                Export CSV
-            </a>
+            <span data-live-sync class="inline-flex">
+                <a href="{{ route('audit.export', request()->only(['action', 'user_id', 'date_from', 'date_to', 'search'])) }}"
+                   class="rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-700 hover:text-white px-3 py-2 text-xs font-extrabold text-emerald-800 transition shadow-2xs whitespace-nowrap">
+                    Export CSV
+                </a>
+            </span>
             @if(request()->hasAny(['action', 'user_id', 'date_from', 'date_to', 'search']))
                 <a href="{{ route('audit.index') }}" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition shadow-2xs">
                     Reset
@@ -63,7 +65,7 @@
 </div>
 
 {{-- Audit Logs Table --}}
-<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+<div data-live-results class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/60 px-5 py-3 text-xs text-slate-600">
         <span class="tabular-nums">
             @if($logs->total() > 0)
