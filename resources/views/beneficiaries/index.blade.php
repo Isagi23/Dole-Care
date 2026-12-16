@@ -243,6 +243,11 @@
                         @endforeach
                     </select>
 
+                    <button type="submit"
+                            class="rounded-xl bg-blue-800 hover:bg-blue-900 px-3.5 py-2 text-xs font-extrabold text-white shadow-2xs transition-colors cursor-pointer">
+                        Search
+                    </button>
+
                     @if(request()->hasAny(['search', 'program', 'year', 'project_id', 'municipality', 'sector', 'has_duplicates']))
                         <a href="{{ route('beneficiaries.index') }}" 
                            class="rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition-colors"

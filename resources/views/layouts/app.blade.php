@@ -272,29 +272,7 @@
             }
         });
 
-        // Global Auto-Submit for GET Search & Filter Forms (Live Search on Type)
-        let autoSearchTimer = null;
-
-        // Auto-focus search input and place cursor at end of text after submit
-        const activeSearchInput = document.querySelector('form[method="GET"] input[name="search"], form[method="GET"] input[type="search"]');
-        if (activeSearchInput && activeSearchInput.value) {
-            activeSearchInput.focus();
-            const valLen = activeSearchInput.value.length;
-            activeSearchInput.setSelectionRange(valLen, valLen);
-        }
-
-        document.addEventListener('input', function(e) {
-            const input = e.target;
-            if (input.matches('form[method="GET"] input[name="search"], form[method="GET"] input[type="search"], input[data-auto-submit]')) {
-                clearTimeout(autoSearchTimer);
-                autoSearchTimer = setTimeout(() => {
-                    if (input.form) {
-                        input.form.submit();
-                    }
-                }, 400); // 400ms debounce
-            }
-        });
-
+        // Auto-submit GET filter dropdowns when explicitly marked with data-auto-submit
         document.addEventListener('change', function(e) {
             const select = e.target;
             if (select.matches('form[method="GET"] select[data-auto-submit]')) {
